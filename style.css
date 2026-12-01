@@ -1034,13 +1034,16 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .scn-blurb { display: none; }
 }
 
-/* small phones: season is a bare dial (tap it for the name + plankton toast) */
+/* small phones: season reads like the other stats (name over a "Season" label, no dial) */
 @media (max-width: 699px) { .panel-btn-lens { display: none !important; } }
 @media (min-width: 700px) { .lens-open { display: none; } }
 @media (max-width: 429px) {
-  .stat-season { justify-content: flex-end; padding: 0 0 2px 6px; }
-  .stat-season .stat-label { display: none; }
-  .season-dial { width: 18px; height: 18px; }
+  .stat-season { padding-right: 2px; }
+  .stat-season .season-dial { display: none; }
+  .stat-season .season-name { display: inline; font-size: 14px; }
+  .stat-season .stat-label { color: var(--ink-2); }
+  .stat-season .season-k { display: inline; }
+  .stat-season .season-k-name { display: none; }
   .panel-btn { padding: 0 1px; }
 }
 @media (max-width: 380px) {

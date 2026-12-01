@@ -82,6 +82,8 @@ body.ld-cinema-on .ld-lens *{pointer-events:none!important}
     bottom:calc(var(--ld-gap,12px) + 80px + env(safe-area-inset-bottom,0px));justify-content:stretch}
   .ld-lens-pill{width:100%;padding:4px}
   .ld-lens-chip{height:36px;padding:0 10px;font-size:14px}
+  .ld-lens-row{scroll-snap-type:x proximity;scroll-padding-inline:4px;padding-right:48px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 64px),transparent)}
+  .ld-lens-chip{scroll-snap-align:start}
   .ld-lens-x{width:36px;height:36px}
   .ld-lens-legend{padding:4px 6px 2px}
   .ld-lens-name{display:none}

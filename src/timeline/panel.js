@@ -67,7 +67,7 @@ body.ld-tl-open .hud>.feed{bottom:calc(var(--ld-gap,12px) * 2 + var(--ld-tl-h) +
 .ld-tl.ld-tl-pulse{animation:ld-tl-pulse .5s ease-out}
 @keyframes ld-tl-pulse{0%{border-color:var(--accent,#E3A857)}100%{border-color:var(--rule,#1F2C37)}}
 @media (max-width:699px){
-  body{--ld-tl-h:164px}
+  body{--ld-tl-h:max(164px,min(40vh,300px))}
   .ld-tl,body.ld-ctl-open .ld-tl,body.ld-chron-open .ld-tl{left:0;right:0;bottom:0;height:calc(var(--ld-tl-h) + env(safe-area-inset-bottom,0px));
     border-radius:var(--r-2,6px) var(--r-2,6px) 0 0;border-bottom:0;transform:translateY(16px);padding-bottom:env(safe-area-inset-bottom,0px)}
   .ld-tl.ld-tl-open{transform:none}
