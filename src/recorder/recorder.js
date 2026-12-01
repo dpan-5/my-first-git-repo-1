@@ -143,6 +143,8 @@ export function createRecorder({ canvas, notify = () => {} } = {}) {
     rec = null;
     const blob = new Blob(chunks, { type });
     chunks = [];
+    // A start requested while the previous clip was still being assembled.
+    if (queuedStart) { const o = queuedStart; queuedStart = null; setTimeout(() => start(o), 0); }
     if (!blob.size) { notify('Recording failed: no frames captured'); return; }
     const ext = type.includes('mp4') ? 'mp4' : 'webm';
     const name = `lumen-deep-${stamp()}.${ext}`;
@@ -191,7 +193,9 @@ export function createRecorder({ canvas, notify = () => {} } = {}) {
     try { rec.stop(); } catch { finish(); }
   }
 
+  let queuedStart = null;
   function toggle(opts) {
+    if (rec && rec.state === 'inactive') { queuedStart = opts || {}; return; } // still saving the last clip
     if (rec) stop(); else start(opts);
   }
 

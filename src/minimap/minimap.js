@@ -34,7 +34,9 @@ const CSS = `
 @media (min-width:700px) and (max-width:1199px){
   body.ld-chron-open .ld-mini,body.ld-ctl-open .ld-mini{opacity:0;pointer-events:none}
 }
-body.ld-cinema-on .ld-mini{opacity:0;pointer-events:none}
+body.ld-cinema-on .ld-mini,body.ld-photo-on .ld-mini{opacity:0;pointer-events:none}
+/* Clear the bottom lens bar when it's open. */
+@media (min-width:700px){body.ld-lens-open .ld-mini{transform:translateY(-56px)}}
 @media (prefers-reduced-motion:reduce){.ld-mini{transition:none}}
 `;
 
