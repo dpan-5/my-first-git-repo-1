@@ -103,6 +103,7 @@ button:disabled { cursor: default; }
   position: absolute;
   top: var(--gap); left: var(--gap); right: var(--gap);
   min-height: var(--top-h);
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 18px;
@@ -539,7 +540,7 @@ kbd {
   position: absolute;
   left: calc(var(--gap) + 4px);
   bottom: calc(var(--gap) + 4px + var(--safe-b));
-  width: 360px;
+  width: 460px;
   max-width: calc(100% - 2 * var(--gap));
   display: flex;
   flex-direction: column;
@@ -734,6 +735,7 @@ kbd {
     border-top: 1px solid var(--hair);
   }
   .divider { display: none; }
+  .help-btn, .help-btn + .popover { display: none; } /* keyboard shortcuts are moot on touch */
   .icon-btn { height: 32px; min-width: 32px; padding: 0 6px; }
   .seg-btn { height: 26px; padding: 0 6px; font-size: 11px; }
   .seg-tool .seg-btn { padding: 0 7px; }

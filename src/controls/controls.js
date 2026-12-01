@@ -54,20 +54,20 @@ const CSS = `
 .ld-ctl.ld-ctl-collapsed .ld-ctl-body{display:none}
 .ld-ctl-body{overflow-y:auto;overscroll-behavior:contain;padding:4px 14px 14px;scrollbar-width:thin;scrollbar-color:rgba(79,240,216,.25) transparent}
 .ld-ctl-body::-webkit-scrollbar{width:6px}.ld-ctl-body::-webkit-scrollbar-thumb{background:rgba(79,240,216,.22);border-radius:3px}
-.ld-ctl-sec{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ld-ctl-mute);margin:14px 0 8px;display:flex;align-items:center;gap:8px}
+.ld-ctl-sec{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ld-ctl-mute);margin:12px 0 6px;display:flex;align-items:center;gap:8px}
 .ld-ctl-sec::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--ld-ctl-hair),transparent)}
 .ld-ctl-preset{display:flex;gap:8px;align-items:center}
 .ld-ctl-select{flex:1;appearance:none;-webkit-appearance:none;font:inherit;color:var(--ld-ctl-text);background:rgba(0,0,0,.28) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' width='14' height='14' fill='none' stroke='%234ff0d8' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid var(--ld-ctl-hair);border-radius:9px;padding:7px 30px 7px 10px;cursor:pointer;outline:none}
 .ld-ctl-select:focus-visible{border-color:var(--ld-ctl-teal);box-shadow:0 0 0 3px var(--ld-ctl-teal-dim)}
 .ld-ctl-select option{background:#0b1d27;color:var(--ld-ctl-text)}
-.ld-ctl-row{padding:7px 0 6px}
+.ld-ctl-row{padding:6px 0 5px}
 .ld-ctl-row+.ld-ctl-row{border-top:1px solid rgba(110,255,230,.06)}
 .ld-ctl-lab{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .ld-ctl-name{font-weight:500}
 .ld-ctl-val{font:500 11.5px 'JetBrains Mono',ui-monospace,monospace;color:var(--ld-ctl-teal);text-shadow:0 0 8px rgba(79,240,216,.35);min-width:44px;text-align:right}
 .ld-ctl-val.ld-ctl-off{color:var(--ld-ctl-mute);text-shadow:none}
-.ld-ctl-hint{font-size:11.5px;color:var(--ld-ctl-mute);margin-top:1px}
-.ld-ctl-range{--p:50%;-webkit-appearance:none;appearance:none;width:100%;height:20px;margin:4px 0 0;background:transparent;cursor:pointer;outline:none;touch-action:pan-y}
+.ld-ctl-hint{font-size:11.5px;color:var(--ld-ctl-mute);margin-top:-1px}
+.ld-ctl-range{--p:50%;-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:2px 0 0;background:transparent;cursor:pointer;outline:none;touch-action:pan-y}
 .ld-ctl-range::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--ld-ctl-teal) 0,rgba(79,240,216,.75) var(--p),rgba(150,220,215,.16) var(--p))}
 .ld-ctl-range::-moz-range-track{height:3px;border-radius:2px;background:rgba(150,220,215,.16)}
 .ld-ctl-range::-moz-range-progress{height:3px;border-radius:2px;background:var(--ld-ctl-teal)}
@@ -76,7 +76,7 @@ const CSS = `
 .ld-ctl-range:hover::-webkit-slider-thumb,.ld-ctl-range:active::-webkit-slider-thumb{transform:scale(1.2)}
 .ld-ctl-range:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(--ld-ctl-teal-dim),0 0 10px rgba(79,240,216,.65)}
 .ld-ctl-row.ld-ctl-iced .ld-ctl-val{color:var(--ld-ctl-ice);text-shadow:0 0 8px rgba(159,216,255,.45)}
-.ld-ctl-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;padding:9px 0 4px}
+.ld-ctl-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;padding:8px 0 2px}
 .ld-ctl-toggle input{position:absolute;opacity:0;pointer-events:none}
 .ld-ctl-switch{flex:none;width:34px;height:19px;border-radius:10px;background:rgba(150,220,215,.16);border:1px solid var(--ld-ctl-hair);position:relative;transition:background .18s}
 .ld-ctl-switch::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#9fb9b6;transition:transform .2s cubic-bezier(.3,1.4,.5,1),background .18s,box-shadow .18s}
@@ -89,10 +89,10 @@ const CSS = `
 .ld-ctl-btn:active{transform:scale(.97)}
 .ld-ctl-btn:focus-visible{outline:none;border-color:var(--ld-ctl-teal);box-shadow:0 0 0 3px var(--ld-ctl-teal-dim)}
 .ld-ctl-btn svg{flex:none}
-.ld-ctl-restore{width:100%;justify-content:center;margin-top:10px;color:var(--ld-ctl-mute);font-size:12px}
+.ld-ctl-restore{width:100%;justify-content:center;margin-top:8px;padding:6px 11px;color:var(--ld-ctl-mute);font-size:12px}
 .ld-ctl-restore:hover{color:var(--ld-ctl-text)}
 .ld-ctl-powers{display:grid;grid-template-columns:1fr 1fr;gap:7px}
-.ld-ctl-power{--c:79,240,216;position:relative;overflow:hidden;justify-content:flex-start;padding:9px 10px;font-size:12.5px;line-height:1.15;text-align:left;min-height:44px}
+.ld-ctl-power{--c:79,240,216;position:relative;overflow:hidden;justify-content:flex-start;padding:9px 10px;font-size:12.5px;line-height:1.15;text-align:left;min-height:42px}
 .ld-ctl-power svg{color:rgb(var(--c));filter:drop-shadow(0 0 4px rgba(var(--c),.6))}
 .ld-ctl-power:hover{border-color:rgba(var(--c),.5);background:rgba(var(--c),.08)}
 .ld-ctl-power[data-power=redtide],.ld-ctl-power[data-power=plague]{--c:255,96,128}
@@ -177,7 +177,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
           <input type="checkbox" data-key="immigration">
           <span class="ld-ctl-switch"></span>
           <span class="ld-ctl-tlab"><span class="ld-ctl-name">Immigration from the deep</span>
-            <span class="ld-ctl-hint" style="display:block">Newcomers arrive if life nearly dies out.</span></span>
+            <span class="ld-ctl-hint" style="display:block">Newcomers arrive if life dies out.</span></span>
           <span class="ld-ctl-val"></span>
         </label>
       </div>
@@ -386,7 +386,8 @@ export function createControls(container, { getWorld, onPower } = {}) {
     if (left <= 0) { endIce(true); flashStatus('The ice retreats — <b>waters warm</b> again'); onPower?.('ice-end', { count: 0 }); return; }
     const sub = powerBtn.ice.querySelector('.ld-ctl-sub');
     sub.hidden = false;
-    sub.textContent = `${Math.ceil(left / 1000)}s · tap to end`;
+    sub.textContent = `${Math.ceil(left / 1000)}s left`;
+    powerBtn.ice.title = 'Click to end the ice age early';
     powerBtn.ice.style.setProperty('--prog', `${((left / (ICE_SECONDS * 1000)) * 100).toFixed(1)}%`);
   }
   // restore=true puts back the pre-ice values (only for params the user hasn't since changed).
@@ -400,6 +401,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
     powerBtn.ice.classList.remove('ld-ctl-active');
     powerBtn.ice.style.removeProperty('--prog');
     powerBtn.ice.querySelector('.ld-ctl-sub').hidden = true;
+    powerBtn.ice.title = '';
     sync(true);
   }
 

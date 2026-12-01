@@ -4,6 +4,7 @@ import { createRenderer } from './render/renderer.js';
 import { createAudio } from './audio/audio.js';
 import { createUI } from './ui/ui.js';
 import { createTreeView } from './lineage/tree.js';
+import { createControls } from './controls/controls.js';
 
 const params = new URLSearchParams(location.search);
 const initialSeed = params.has('seed') ? (parseInt(params.get('seed'), 10) || 1) : (Math.random() * 1e9) | 0;
@@ -40,6 +41,7 @@ const ui = createUI({
   onSelectSpecies(id) { selectSpecies(id); },
   onFollow(id) { setFollow(id); },
   onToggleTree() { tree.toggle(); },
+  onTogglePanel(name) { panels[name]?.toggle(); },
 });
 
 renderer.onFollowChange?.((id) => { state.following = id; });
@@ -51,6 +53,20 @@ const tree = createTreeView(treeHost, {
   onSelectSpecies(id) { tree.hide(); selectSpecies(id); },
   onClose() { tree.hide(); },
 });
+
+const ctlHost = document.createElement('div');
+ctlHost.id = 'controls-host';
+document.body.appendChild(ctlHost);
+const controls = createControls(ctlHost, {
+  getWorld: () => state.world,
+  onPower(name, info) {
+    if (['redtide', 'plague', 'bloom', 'grazers', 'predators', 'ice'].includes(name)) {
+      ui.handleEvents?.([{ type: 'power', name, label: info?.label, count: info?.count, x: 0, y: 0, hue: 180 }], state.world);
+    }
+  },
+});
+
+const panels = { tree, controls };
 
 function reset(seed) {
   state.world = createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 });
@@ -106,7 +122,10 @@ canvas.addEventListener('pointermove', (e) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-  if (e.key === 't' || e.key === 'T') { tree.toggle(); e.preventDefault(); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 't') { tree.toggle(); e.preventDefault(); }
+  if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (e.key === 'Escape') { if (tree.visible) tree.hide(); else { select(null); setFollow(null); } }
 });
 
@@ -151,9 +170,10 @@ function frame(now) {
     audioOn: audio.started && audio.enabled, tool: state.tool, fps: state.fps,
   });
   if (tree.visible) tree.update(world);
+  controls.update(world);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, step, drainEvents };

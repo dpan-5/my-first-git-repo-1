@@ -57,6 +57,214 @@ function buildSprites() {
   return { glow, soft, ember, snow };
 }
 
+function drawPredatorBody(ctx, c, st, r) {
+  const sleek = 1 + (c.diet - 0.5) * 0.8;            // more predatory -> longer
+  const L = r * 1.5 * sleek, B = r * 1.35, Wd = r * 0.62 / Math.sqrt(sleek);
+  const wig = Math.sin(st.phase) * (0.25 + c.thrust * 0.35);
+  ctx.beginPath();
+  ctx.moveTo(L, 0);
+  ctx.quadraticCurveTo(L * 0.55, -Wd * 1.05, -r * 0.1, -Wd);
+  ctx.quadraticCurveTo(-B * 0.7, -Wd * 0.6, -B, wig * r * 0.3);
+  ctx.quadraticCurveTo(-B * 0.7, Wd * 0.6, -r * 0.1, Wd);
+  ctx.quadraticCurveTo(L * 0.55, Wd * 1.05, L, 0);
+  ctx.closePath();
+  return { L, B, Wd, wig };
+}
+
+// Shared creature drawing. `base()` must (re)apply the transform in which c.x/c.y are expressed.
+// Used by createRenderer (world transform) and drawCreatureFigure (any 2D canvas).
+function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
+  const r = c.radius;
+  const energy = clamp(c.energy / (c.maxEnergy || 100), 0, 1);
+  const vit = 0.28 + 0.72 * Math.sqrt(energy);       // dim when starving
+  const pulse = c.pulse || 0;
+  const glow = c.glow ?? 0.5;
+  const hi = hueIdx(c.hue);
+  st.alpha = vit;
+
+  // halo
+  ctx.globalCompositeOperation = 'lighter';
+  const hs = r * (3.2 + glow * 4.6) * (1 + pulse * 0.7);
+  ctx.globalAlpha = clamp((0.2 + 0.5 * glow) * vit + pulse * 0.45, 0, 1);
+  ctx.drawImage(sprites.glow[hi], c.x - hs, c.y - hs, hs * 2, hs * 2);
+
+  if (lodPx < 2.2) {   // tiny on screen: halo + dot is enough
+    ctx.globalAlpha = 0.9 * vit;
+    const cs = r * 1.1;
+    ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
+    ctx.globalAlpha = 1;
+    return;
+  }
+
+  const h = c.hue;
+  const ang = c.angle || 0;
+  const cos = Math.cos(ang), sin = Math.sin(ang);
+  base();
+  ctx.transform(cos, sin, -sin, cos, c.x, c.y);
+
+  const lw = Math.max(0.6, r * 0.12);
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const lightBoost = pulse * 25;
+
+  if (c.diet > 0.5) {
+    // ---- predator: sleek dart with forked tail and jaw ----
+    const { L, B, Wd, wig } = drawPredatorBody(ctx, c, st, r);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.8 * vit + 0.2;
+    ctx.fillStyle = `hsl(${h},70%,${10 + lightBoost * 0.5}%)`;
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = vit;
+    ctx.strokeStyle = `hsl(${h},100%,${58 + lightBoost}%)`;
+    ctx.stroke();
+    // tail fin (forked, wiggling)
+    const tx = -B, ty = wig * r * 0.3;
+    const fa = wig * 0.9;
+    const fl = r * 0.95;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - Math.cos(fa - 0.6) * fl, ty - Math.sin(fa - 0.6) * fl);
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - Math.cos(fa + 0.6) * fl, ty - Math.sin(fa + 0.6) * fl);
+    ctx.stroke();
+    // lateral line of photophores
+    ctx.fillStyle = `hsl(${(h + 30) % 360},100%,75%)`;
+    for (let k = 0; k < 4; k++) {
+      const px = L * 0.35 - k * r * 0.42;
+      ctx.globalAlpha = vit * (0.5 + 0.5 * Math.sin(time * 4 - k * 0.9 + c.id));
+      ctx.fillRect(px - lw * 0.5, Wd * 0.35 - lw * 0.5, lw, lw);
+      ctx.fillRect(px - lw * 0.5, -Wd * 0.35 - lw * 0.5, lw, lw);
+    }
+    // jaw hint: open V at the snout
+    const open = 0.18 + pulse * 0.35 + 0.06 * Math.sin(time * 3 + c.id);
+    ctx.globalAlpha = vit;
+    ctx.strokeStyle = `hsl(${h},100%,80%)`;
+    ctx.lineWidth = lw * 0.8;
+    ctx.beginPath();
+    ctx.moveTo(L * 0.98, 0);
+    ctx.lineTo(L * 0.45, -Math.tan(open) * L * 0.5);
+    ctx.moveTo(L * 0.98, 0);
+    ctx.lineTo(L * 0.45, Math.tan(open) * L * 0.5 * 0.7);
+    ctx.stroke();
+    // eye / lure
+    ctx.fillStyle = '#fff';
+    ctx.globalAlpha = 0.9 * vit;
+    ctx.beginPath();
+    ctx.arc(L * 0.42, -Wd * 0.4, Math.max(0.5, r * 0.11), 0, TAU);
+    ctx.fill();
+    if (c.diet > 0.75) {
+      // anglerfish lure
+      const lx = L * 0.9 + Math.sin(time * 2 + c.id) * r * 0.2, ly = -Wd * 1.9;
+      ctx.strokeStyle = `hsla(${h},80%,60%,0.6)`;
+      ctx.lineWidth = lw * 0.5;
+      ctx.beginPath();
+      ctx.moveTo(L * 0.3, -Wd * 0.85);
+      ctx.quadraticCurveTo(L * 0.7, -Wd * 2.2, lx, ly);
+      ctx.stroke();
+      const ls = r * (0.9 + pulse);
+      ctx.globalAlpha = vit * (0.7 + 0.3 * Math.sin(time * 5 + c.id));
+      ctx.drawImage(sprites.glow[(hi + 3) % HUE_BUCKETS], lx - ls, ly - ls, ls * 2, ls * 2);
+    }
+  } else {
+    // ---- grazer: pulsing jellyfish bell with trailing tentacles ----
+    const contract = Math.sin(st.phase);
+    const bw = r * (1 + 0.12 * contract);          // half-width of bell
+    const bl = r * (0.95 - 0.12 * contract);       // bell depth along heading
+    const back = -r * 0.25;
+    // tentacles
+    const nT = 4 + Math.round((1 - c.diet) * 3);
+    const tl = r * (2.2 + (1 - c.diet) * 1.4);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `hsla(${h},90%,${62 + lightBoost}%,${0.55 * vit})`;
+    ctx.lineWidth = lw * 0.7;
+    ctx.beginPath();
+    for (let k = 0; k < nT; k++) {
+      const fy = ((k + 0.5) / nT - 0.5) * 2 * bw * 0.8;
+      const ph = time * (1.6 + c.thrust * 2) + k * 0.9 + c.id * 0.37;
+      const s1 = Math.sin(ph) * r * 0.45, s2 = Math.sin(ph - 1.4) * r * 0.75;
+      ctx.moveTo(back, fy);
+      ctx.bezierCurveTo(back - tl * 0.35, fy + s1, back - tl * 0.7, fy * 0.7 + s2, back - tl, fy * 0.5 + s2 * 1.2);
+    }
+    ctx.stroke();
+    // oral arms (short frilly centre)
+    ctx.strokeStyle = `hsla(${(h + 20) % 360},100%,75%,${0.5 * vit})`;
+    ctx.lineWidth = lw * 1.3;
+    ctx.beginPath();
+    const ph0 = time * 2 + c.id;
+    ctx.moveTo(back, 0);
+    ctx.quadraticCurveTo(back - r * 0.6, Math.sin(ph0) * r * 0.3, back - r * 1.1, Math.sin(ph0 - 1) * r * 0.4);
+    ctx.stroke();
+    // bell
+    ctx.beginPath();
+    ctx.moveTo(back, -bw);
+    ctx.bezierCurveTo(back + bl * 0.6, -bw * 1.05, back + bl * 1.25, -bw * 0.55, back + bl * 1.25, 0);
+    ctx.bezierCurveTo(back + bl * 1.25, bw * 0.55, back + bl * 0.6, bw * 1.05, back, bw);
+    // scalloped rim
+    const sc = 4;
+    for (let k = sc; k > 0; k--) {
+      const y0 = bw - ((sc - k + 1) * 2 * bw) / sc;
+      const ym = y0 + bw / sc;
+      ctx.quadraticCurveTo(back - r * 0.18, ym, back, y0);
+    }
+    ctx.closePath();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.55 * vit + 0.15;
+    ctx.fillStyle = `hsl(${h},70%,${22 + lightBoost * 0.6}%)`;
+    ctx.fill();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = vit;
+    ctx.strokeStyle = `hsl(${h},100%,${62 + lightBoost}%)`;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+    // inner radial canals
+    ctx.globalAlpha = 0.45 * vit;
+    ctx.strokeStyle = `hsl(${(h + 15) % 360},100%,72%)`;
+    ctx.lineWidth = lw * 0.6;
+    ctx.beginPath();
+    for (let k = -1; k <= 1; k++) {
+      ctx.moveTo(back + r * 0.05, k * bw * 0.45);
+      ctx.quadraticCurveTo(back + bl * 0.7, k * bw * 0.4, back + bl * 1.05, k * bw * 0.15);
+    }
+    ctx.stroke();
+  }
+
+  // bright nucleus
+  base();
+  ctx.globalCompositeOperation = 'lighter';
+  const cs = r * (0.9 + pulse * 0.8);
+  ctx.globalAlpha = clamp(0.55 * vit + pulse * 0.5, 0, 1);
+  ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
+  ctx.globalAlpha = 1;
+}
+
+// ---------------------------------------------------------------- standalone figure
+// Draw one creature (or creature-like object: radius, hue, glow, diet, thrust, pulse,
+// energy/maxEnergy optional, id optional, angle optional) on any 2D context, centred at
+// (x, y) in the context's current coordinate space, scaled by `scale`. `time` is seconds
+// and drives tail/tentacle animation. Restores transform, alpha and composite afterwards.
+let figureSprites = null;
+export function drawCreatureFigure(ctx, creatureLike, x, y, scale = 1, time = 0) {
+  if (!figureSprites) figureSprites = buildSprites();
+  const m = ctx.getTransform();
+  const prevAlpha = ctx.globalAlpha, prevOp = ctx.globalCompositeOperation;
+  const src = creatureLike || {};
+  const c = {
+    id: src.id ?? 0, x: 0, y: 0, angle: src.angle ?? 0,
+    radius: src.radius ?? 8, hue: src.hue ?? 190, glow: src.glow ?? 0.6, diet: src.diet ?? 0,
+    thrust: src.thrust ?? 0.5, pulse: src.pulse ?? 0,
+    energy: src.energy ?? 1, maxEnergy: src.maxEnergy ?? 1,
+  };
+  const st = { phase: src.phase ?? time * (2.5 + c.thrust * 11), alpha: 1 };
+  const base = () => { ctx.setTransform(m); ctx.translate(x, y); ctx.scale(scale, scale); };
+  base();
+  drawCreatureOn(ctx, figureSprites, time, base, c, st, c.radius * scale * 10);
+  ctx.setTransform(m);
+  ctx.globalAlpha = prevAlpha;
+  ctx.globalCompositeOperation = prevOp;
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const sprites = buildSprites();
@@ -452,188 +660,6 @@ export function createRenderer(canvas) {
     }
   }
 
-  function drawPredatorBody(c, st, r) {
-    const sleek = 1 + (c.diet - 0.5) * 0.8;            // more predatory -> longer
-    const L = r * 1.5 * sleek, B = r * 1.35, Wd = r * 0.62 / Math.sqrt(sleek);
-    const wig = Math.sin(st.phase) * (0.25 + c.thrust * 0.35);
-    ctx.beginPath();
-    ctx.moveTo(L, 0);
-    ctx.quadraticCurveTo(L * 0.55, -Wd * 1.05, -r * 0.1, -Wd);
-    ctx.quadraticCurveTo(-B * 0.7, -Wd * 0.6, -B, wig * r * 0.3);
-    ctx.quadraticCurveTo(-B * 0.7, Wd * 0.6, -r * 0.1, Wd);
-    ctx.quadraticCurveTo(L * 0.55, Wd * 1.05, L, 0);
-    ctx.closePath();
-    return { L, B, Wd, wig };
-  }
-
-  function drawCreature(c, st, lodPx) {
-    const r = c.radius;
-    const energy = clamp(c.energy / (c.maxEnergy || 100), 0, 1);
-    const vit = 0.28 + 0.72 * Math.sqrt(energy);       // dim when starving
-    const pulse = c.pulse || 0;
-    const glow = c.glow ?? 0.5;
-    const hi = hueIdx(c.hue);
-    st.alpha = vit;
-
-    // halo
-    ctx.globalCompositeOperation = 'lighter';
-    const hs = r * (3.2 + glow * 4.6) * (1 + pulse * 0.7);
-    ctx.globalAlpha = clamp((0.2 + 0.5 * glow) * vit + pulse * 0.45, 0, 1);
-    ctx.drawImage(sprites.glow[hi], c.x - hs, c.y - hs, hs * 2, hs * 2);
-
-    if (lodPx < 2.2) {   // tiny on screen: halo + dot is enough
-      ctx.globalAlpha = 0.9 * vit;
-      const cs = r * 1.1;
-      ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
-      ctx.globalAlpha = 1;
-      return;
-    }
-
-    const h = c.hue;
-    const ang = c.angle || 0;
-    const cos = Math.cos(ang), sin = Math.sin(ang);
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    setWorldTransform();
-    ctx.transform(cos, sin, -sin, cos, c.x, c.y);
-
-    const lw = Math.max(0.6, r * 0.12);
-    ctx.lineWidth = lw;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    const lightBoost = pulse * 25;
-
-    if (c.diet > 0.5) {
-      // ---- predator: sleek dart with forked tail and jaw ----
-      const { L, B, Wd, wig } = drawPredatorBody(c, st, r);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 0.8 * vit + 0.2;
-      ctx.fillStyle = `hsl(${h},70%,${10 + lightBoost * 0.5}%)`;
-      ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = vit;
-      ctx.strokeStyle = `hsl(${h},100%,${58 + lightBoost}%)`;
-      ctx.stroke();
-      // tail fin (forked, wiggling)
-      const tx = -B, ty = wig * r * 0.3;
-      const fa = wig * 0.9;
-      const fl = r * 0.95;
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(tx - Math.cos(fa - 0.6) * fl, ty - Math.sin(fa - 0.6) * fl);
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(tx - Math.cos(fa + 0.6) * fl, ty - Math.sin(fa + 0.6) * fl);
-      ctx.stroke();
-      // lateral line of photophores
-      ctx.fillStyle = `hsl(${(h + 30) % 360},100%,75%)`;
-      for (let k = 0; k < 4; k++) {
-        const px = L * 0.35 - k * r * 0.42;
-        ctx.globalAlpha = vit * (0.5 + 0.5 * Math.sin(time * 4 - k * 0.9 + c.id));
-        ctx.fillRect(px - lw * 0.5, Wd * 0.35 - lw * 0.5, lw, lw);
-        ctx.fillRect(px - lw * 0.5, -Wd * 0.35 - lw * 0.5, lw, lw);
-      }
-      // jaw hint: open V at the snout
-      const open = 0.18 + pulse * 0.35 + 0.06 * Math.sin(time * 3 + c.id);
-      ctx.globalAlpha = vit;
-      ctx.strokeStyle = `hsl(${h},100%,80%)`;
-      ctx.lineWidth = lw * 0.8;
-      ctx.beginPath();
-      ctx.moveTo(L * 0.98, 0);
-      ctx.lineTo(L * 0.45, -Math.tan(open) * L * 0.5);
-      ctx.moveTo(L * 0.98, 0);
-      ctx.lineTo(L * 0.45, Math.tan(open) * L * 0.5 * 0.7);
-      ctx.stroke();
-      // eye / lure
-      ctx.fillStyle = '#fff';
-      ctx.globalAlpha = 0.9 * vit;
-      ctx.beginPath();
-      ctx.arc(L * 0.42, -Wd * 0.4, Math.max(0.5, r * 0.11), 0, TAU);
-      ctx.fill();
-      if (c.diet > 0.75) {
-        // anglerfish lure
-        const lx = L * 0.9 + Math.sin(time * 2 + c.id) * r * 0.2, ly = -Wd * 1.9;
-        ctx.strokeStyle = `hsla(${h},80%,60%,0.6)`;
-        ctx.lineWidth = lw * 0.5;
-        ctx.beginPath();
-        ctx.moveTo(L * 0.3, -Wd * 0.85);
-        ctx.quadraticCurveTo(L * 0.7, -Wd * 2.2, lx, ly);
-        ctx.stroke();
-        const ls = r * (0.9 + pulse);
-        ctx.globalAlpha = vit * (0.7 + 0.3 * Math.sin(time * 5 + c.id));
-        ctx.drawImage(sprites.glow[(hi + 3) % HUE_BUCKETS], lx - ls, ly - ls, ls * 2, ls * 2);
-      }
-    } else {
-      // ---- grazer: pulsing jellyfish bell with trailing tentacles ----
-      const contract = Math.sin(st.phase);
-      const bw = r * (1 + 0.12 * contract);          // half-width of bell
-      const bl = r * (0.95 - 0.12 * contract);       // bell depth along heading
-      const back = -r * 0.25;
-      // tentacles
-      const nT = 4 + Math.round((1 - c.diet) * 3);
-      const tl = r * (2.2 + (1 - c.diet) * 1.4);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = `hsla(${h},90%,${62 + lightBoost}%,${0.55 * vit})`;
-      ctx.lineWidth = lw * 0.7;
-      ctx.beginPath();
-      for (let k = 0; k < nT; k++) {
-        const fy = ((k + 0.5) / nT - 0.5) * 2 * bw * 0.8;
-        const ph = time * (1.6 + c.thrust * 2) + k * 0.9 + c.id * 0.37;
-        const s1 = Math.sin(ph) * r * 0.45, s2 = Math.sin(ph - 1.4) * r * 0.75;
-        ctx.moveTo(back, fy);
-        ctx.bezierCurveTo(back - tl * 0.35, fy + s1, back - tl * 0.7, fy * 0.7 + s2, back - tl, fy * 0.5 + s2 * 1.2);
-      }
-      ctx.stroke();
-      // oral arms (short frilly centre)
-      ctx.strokeStyle = `hsla(${(h + 20) % 360},100%,75%,${0.5 * vit})`;
-      ctx.lineWidth = lw * 1.3;
-      ctx.beginPath();
-      const ph0 = time * 2 + c.id;
-      ctx.moveTo(back, 0);
-      ctx.quadraticCurveTo(back - r * 0.6, Math.sin(ph0) * r * 0.3, back - r * 1.1, Math.sin(ph0 - 1) * r * 0.4);
-      ctx.stroke();
-      // bell
-      ctx.beginPath();
-      ctx.moveTo(back, -bw);
-      ctx.bezierCurveTo(back + bl * 0.6, -bw * 1.05, back + bl * 1.25, -bw * 0.55, back + bl * 1.25, 0);
-      ctx.bezierCurveTo(back + bl * 1.25, bw * 0.55, back + bl * 0.6, bw * 1.05, back, bw);
-      // scalloped rim
-      const sc = 4;
-      for (let k = sc; k > 0; k--) {
-        const y0 = bw - ((sc - k + 1) * 2 * bw) / sc;
-        const ym = y0 + bw / sc;
-        ctx.quadraticCurveTo(back - r * 0.18, ym, back, y0);
-      }
-      ctx.closePath();
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 0.55 * vit + 0.15;
-      ctx.fillStyle = `hsl(${h},70%,${22 + lightBoost * 0.6}%)`;
-      ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = vit;
-      ctx.strokeStyle = `hsl(${h},100%,${62 + lightBoost}%)`;
-      ctx.lineWidth = lw;
-      ctx.stroke();
-      // inner radial canals
-      ctx.globalAlpha = 0.45 * vit;
-      ctx.strokeStyle = `hsl(${(h + 15) % 360},100%,72%)`;
-      ctx.lineWidth = lw * 0.6;
-      ctx.beginPath();
-      for (let k = -1; k <= 1; k++) {
-        ctx.moveTo(back + r * 0.05, k * bw * 0.45);
-        ctx.quadraticCurveTo(back + bl * 0.7, k * bw * 0.4, back + bl * 1.05, k * bw * 0.15);
-      }
-      ctx.stroke();
-    }
-
-    // bright nucleus
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    setWorldTransform();
-    ctx.globalCompositeOperation = 'lighter';
-    const cs = r * (0.9 + pulse * 0.8);
-    ctx.globalAlpha = clamp(0.55 * vit + pulse * 0.5, 0, 1);
-    ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
-    ctx.globalAlpha = 1;
-  }
-
   function drawEffects(dt, view) {
     ctx.globalCompositeOperation = 'lighter';
     // particles
@@ -825,7 +851,7 @@ export function createRenderer(canvas) {
     const z = camera.zoom;
     for (let i = 0; i < visible.length; i++) {
       const c = visible[i];
-      drawCreature(c, anim.get(c.id), c.radius * z);
+      drawCreatureOn(ctx, sprites, time, setWorldTransform, c, anim.get(c.id), c.radius * z);
     }
     setWorldTransform();
     drawEffects(dt, view);

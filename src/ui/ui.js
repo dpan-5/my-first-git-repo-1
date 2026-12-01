@@ -240,7 +240,7 @@ export function createUI(opts = {}) {
         el('h1', { id: 'lumen-start-title' }, 'Lumen Deep'),
         el('p', { class: 'tagline' }, 'Four thousand metres down, glowing creatures graze, hunt and divide. Every birth copies a genome with tiny mistakes — watch new species bloom and fade in the dark.'),
         dive,
-        el('p', { class: 'start-hint mono' }, 'sound on · drag to pan · scroll to zoom')));
+        el('p', { class: 'start-hint mono' }, 'sound on · drag to pan · pinch or scroll to zoom')));
     root.append(overlay);
     dive.addEventListener('click', start);
     requestAnimationFrame(() => dive.focus({ preventScroll: true }));
@@ -259,6 +259,8 @@ export function createUI(opts = {}) {
 
   // ---------- popovers ----------
   function openPop(wrap, open) {
+    const a = document.activeElement;
+    if (a && a !== document.body && a.closest && a.closest('.popover') && !(wrap && open && wrap.contains(a))) a.blur();
     for (const w of [resetWrap, helpWrap]) setClass(w, 'open', w === wrap ? open : false);
     if (wrap === resetWrap && open) {
       seedInput.value = world ? String(world.seed) : String(randomSeed());
@@ -434,9 +436,10 @@ export function createUI(opts = {}) {
             const sp = wd && wd.species && ev.speciesId != null ? wd.species.get(ev.speciesId) : null;
             const parent = sp && sp.parentId != null && wd.species.get(sp.parentId);
             const name = ev.name || (sp && sp.name) || 'A new species';
-            const parts = parent
-              ? [{ em: name }, ' diverged from ', { em: parent.name }]
-              : [{ em: name }, ' emerged'];
+            const parentName = ev.parentName || (parent && parent.name);
+            const parts = ev.immigrant
+              ? [{ em: name }, ' drifted in from the abyss']
+              : parentName ? [{ em: name }, ' diverged from ', { em: parentName }] : [{ em: name }, ' emerged'];
             if (sp && sp.diet >= 0.6) parts.push(' — a predator');
             feed.push({ kind: 'speciation', hue: ev.hue ?? (sp ? sp.hue : 190), parts });
             break;
@@ -444,7 +447,8 @@ export function createUI(opts = {}) {
           case 'extinction': {
             const sp = wd && wd.species && ev.speciesId != null ? wd.species.get(ev.speciesId) : null;
             const name = ev.name || (sp && sp.name) || 'A species';
-            const lived = sp && sp.extinctTick != null && sp.bornTick != null ? ` after ${fmtTime((sp.extinctTick - sp.bornTick) * TICK_DT)}` : '';
+            const span = sp && sp.extinctTick != null && sp.bornTick != null ? (sp.extinctTick - sp.bornTick) * TICK_DT : 0;
+            const lived = span >= 10 ? ` after ${fmtTime(span)}` : '';
             feed.push({ kind: 'extinction', hue: ev.hue ?? (sp ? sp.hue : 0), parts: [{ em: name }, ` went extinct${lived}`] });
             break;
           }
