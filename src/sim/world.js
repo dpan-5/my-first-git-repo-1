@@ -320,12 +320,25 @@ function addCreature(world, genome, x, y, { parent = null, speciesId, energyFrac
   return c;
 }
 
+// Species names stay unique within a world: re-roll a few times, then fall
+// back to a Roman-numeral suffix ("Vela lucens II").
+function uniqueSpeciesName(world, rng, diet, parentName) {
+  const taken = new Set();
+  for (const sp of world.species.values()) taken.add(sp.name);
+  let name = speciesName(rng, diet, parentName);
+  for (let i = 0; i < 6 && taken.has(name); i++) name = speciesName(rng, diet, parentName);
+  if (!taken.has(name)) return name;
+  const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  for (const r of ROMAN) if (!taken.has(`${name} ${r}`)) return `${name} ${r}`;
+  return `${name} ${world.totals.speciesEver + 1}`;
+}
+
 function foundSpecies(world, genome, parentSpecies) {
   const rng = world._rng;
   const id = ++world.totals.speciesEver;
   const sp = {
     id,
-    name: speciesName(rng, genome.traits.diet, parentSpecies ? parentSpecies.name : null),
+    name: uniqueSpeciesName(world, rng, genome.traits.diet, parentSpecies ? parentSpecies.name : null),
     hue: genome.traits.hue,
     parentId: parentSpecies ? parentSpecies.id : null,
     bornTick: world.tick,
