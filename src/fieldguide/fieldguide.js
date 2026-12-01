@@ -119,9 +119,9 @@ function drawPlate(ctx, sp, ox, oy, w, h, time, pulse, opts = {}) {
   const cx = ox + w / 2, cy = oy + h / 2;
   // background
   const bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(w, h) * 0.6);
-  bg.addColorStop(0, `hsl(${(t.hue + 200) % 360 > 180 ? 205 : 200},55%,9%)`);
-  bg.addColorStop(0.6, 'hsl(212,60%,4.5%)');
-  bg.addColorStop(1, 'hsl(220,60%,1.5%)');
+  bg.addColorStop(0, '#0B141C');
+  bg.addColorStop(0.6, '#070D13');
+  bg.addColorStop(1, '#04080C');
   ctx.fillStyle = bg;
   ctx.fillRect(ox, oy, w, h);
   // faint coloured wash behind the specimen
@@ -142,10 +142,10 @@ function drawPlate(ctx, sp, ox, oy, w, h, time, pulse, opts = {}) {
   }
   // hairline specimen ring with tick marks
   const R = Math.min(w, h) * 0.42;
-  ctx.strokeStyle = 'rgba(110,230,215,0.16)';
+  ctx.strokeStyle = 'rgba(132,146,154,0.12)';
   ctx.lineWidth = 1;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, TAU); ctx.stroke();
-  ctx.strokeStyle = 'rgba(110,230,215,0.28)';
+  ctx.strokeStyle = 'rgba(132,146,154,0.22)';
   ctx.beginPath();
   for (let i = 0; i < 72; i++) {
     const a = (i / 72) * TAU, l = i % 6 === 0 ? 7 : 3;
@@ -168,12 +168,12 @@ function drawPlate(ctx, sp, ox, oy, w, h, time, pulse, opts = {}) {
     const bx = ox + 18, by = oy + h - 20;
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.strokeStyle = 'rgba(160,235,225,0.55)';
+    ctx.strokeStyle = 'rgba(132,146,154,0.6)';
     ctx.beginPath();
     ctx.moveTo(bx, by - 4); ctx.lineTo(bx, by); ctx.lineTo(bx + unitPx, by); ctx.lineTo(bx + unitPx, by - 4);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(160,235,225,0.6)';
-    ctx.font = 'italic 11px Georgia, "Iowan Old Style", serif';
+    ctx.fillStyle = 'rgba(132,146,154,0.75)';
+    ctx.font = '11px "IBM Plex Sans Condensed", system-ui, sans-serif';
     ctx.fillText('10 units', bx + unitPx + 8, by + 1);
   }
   // vignette
@@ -188,102 +188,111 @@ function drawPlate(ctx, sp, ox, oy, w, h, time, pulse, opts = {}) {
 // ---------------------------------------------------------------- styles
 const CSS = `
 .ld-guide-root{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
-  background:rgba(1,6,12,.55);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s .22s;
-  font:14px/1.45 var(--font,system-ui,-apple-system,"Segoe UI",sans-serif);color:#cfe6ea}
+  background:rgba(3,6,10,.62);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s;
+  font:14px/1.45 var(--font-ui,"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif);color:var(--ink,#CDD5D8)}
 .ld-guide-root [hidden]{display:none!important}
-.ld-guide-root.ld-guide-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s ease}
+.ld-guide-root.ld-guide-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease}
 .ld-guide-modal{position:relative;width:min(1240px,calc(100vw - 48px));height:min(820px,calc(100vh - 48px));
-  display:grid;grid-template-columns:290px 1fr;grid-template-rows:auto 1fr;
-  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));
-  -webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
-  border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:var(--r,14px);overflow:hidden;
-  box-shadow:var(--ld-panel-shadow,0 30px 80px rgba(0,0,0,.6));
-  transform:translateY(8px) scale(.99);transition:transform .25s ease}
+  display:grid;grid-template-columns:280px 1fr;grid-template-rows:auto 1fr;
+  background:var(--hull,#0D151D);border:1px solid var(--rule,#1F2C37);border-radius:var(--r-3,10px);overflow:hidden;
+  box-shadow:var(--shadow-modal,0 24px 64px rgba(0,0,0,.55));
+  transform:scale(.98);transition:transform .18s cubic-bezier(.2,.7,.2,1)}
 .ld-guide-open .ld-guide-modal{transform:none}
-.ld-guide-head{grid-column:1/-1;display:flex;align-items:center;gap:14px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;
-  border-bottom:1px solid rgba(130,222,255,.10)}
-.ld-guide-title{display:flex;align-items:center;gap:10px;font:600 11.5px/1.2 var(--font,system-ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2,#9db8cb);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.ld-guide-title::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#6ee6d7;box-shadow:0 0 10px rgba(110,230,215,.8)}
-.ld-guide-title small{font:400 10.5px/1 var(--mono,ui-monospace,monospace);letter-spacing:.04em;text-transform:none;color:var(--ink-3,#64819a)}
-.ld-guide-tabs{display:flex;gap:4px;margin-left:auto}
-.ld-guide-tab,.ld-guide-btn,.ld-guide-close{appearance:none;border:1px solid var(--line-2,rgba(130,222,255,.26));background:rgba(130,222,255,.06);
-  color:var(--ink-2,#9db8cb);font:500 12px/1 var(--font,system-ui,sans-serif);letter-spacing:.04em;min-height:var(--ld-close,32px);padding:0 12px;border-radius:var(--r-sm,9px);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.ld-guide-tab:hover,.ld-guide-btn:hover,.ld-guide-close:hover{background:rgba(130,222,255,.14);border-color:rgba(130,222,255,.45);color:#def1fb}
-.ld-guide-tab[aria-selected="true"]{background:rgba(110,230,215,.16);border-color:rgba(110,230,215,.5);color:#fff}
-.ld-guide-close{flex:none;width:var(--ld-close,32px);height:var(--ld-close,32px);padding:0;font:18px/1 system-ui,sans-serif}
-.ld-guide-tab:focus-visible,.ld-guide-btn:focus-visible,.ld-guide-close:focus-visible,.ld-guide-item:focus-visible,.ld-guide-link:focus-visible,.ld-guide-rec:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
-.ld-guide-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid rgba(110,230,215,.14)}
-.ld-guide-search{margin:12px 12px 6px;padding:9px 11px;border-radius:8px;border:1px solid rgba(110,230,215,.2);
-  background:rgba(0,10,16,.55);color:#e6f6f4;font:13px system-ui,sans-serif;outline:none}
-.ld-guide-search:focus{border-color:rgba(110,230,215,.55)}
-.ld-guide-search::placeholder{color:#5f8a8c}
-.ld-guide-count{padding:2px 16px 6px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:#6c9a9b}
-.ld-guide-list{flex:1;overflow-y:auto;padding:0 6px 12px;scrollbar-width:thin;scrollbar-color:rgba(110,230,215,.25) transparent}
-.ld-guide-sec{padding:12px 10px 4px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#5f8f90}
-.ld-guide-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:7px;
+.ld-guide-head{grid-column:1/-1;display:flex;align-items:center;gap:16px;min-height:var(--ld-head-h,52px);padding:8px 10px 8px 20px;
+  border-bottom:1px solid var(--rule,#1F2C37)}
+.ld-guide-title{display:flex;align-items:baseline;gap:12px;font:italic 400 22px/1.2 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ld-guide-title small{font:400 12.5px/1 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);font-style:normal;color:var(--ink-2,#84929A)}
+.ld-guide-tabs{display:flex;margin-left:auto;border:1px solid var(--rule-2,#2A3A47);border-radius:var(--r-1,2px);overflow:hidden}
+.ld-guide-tab,.ld-guide-btn,.ld-guide-close{appearance:none;border:1px solid var(--rule-2,#2A3A47);background:transparent;
+  color:var(--ink-2,#84929A);font:500 14px/1 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);min-height:var(--ld-close,32px);padding:0 14px;border-radius:var(--r-1,2px);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.ld-guide-tab{border:0;border-radius:0}
+.ld-guide-tab+.ld-guide-tab{border-left:1px solid var(--rule-2,#2A3A47)}
+.ld-guide-tab:hover,.ld-guide-btn:hover,.ld-guide-close:hover{background:var(--hull-2,#131E28);color:var(--ink,#CDD5D8)}
+.ld-guide-tab[aria-selected="true"]{background:var(--hull-2,#131E28);color:var(--ink,#CDD5D8);box-shadow:inset 0 -2px 0 var(--accent,#E3A857)}
+.ld-guide-close{flex:none;width:var(--ld-close,32px);height:var(--ld-close,32px);padding:0;border-color:transparent;font:20px/1 var(--font-ui,system-ui,sans-serif)}
+.ld-guide-tab:focus-visible,.ld-guide-btn:focus-visible,.ld-guide-close:focus-visible,.ld-guide-item:focus-visible,.ld-guide-link:focus-visible,.ld-guide-rec:focus-visible{outline:2px solid var(--accent,#E3A857);outline-offset:-2px}
+.ld-guide-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--rule,#1F2C37)}
+.ld-guide-search{margin:12px 12px 4px;padding:7px 10px;border-radius:var(--r-1,2px);border:1px solid var(--rule-2,#2A3A47);
+  background:var(--abyss,#060B11);color:var(--ink,#CDD5D8);font:14px var(--font-ui,system-ui,sans-serif);outline:none}
+.ld-guide-search:focus{border-color:var(--accent,#E3A857)}
+.ld-guide-search::placeholder{color:var(--ink-3,#4E5C65)}
+.ld-guide-count{padding:4px 16px 8px;font-size:12.5px;color:var(--ink-3,#4E5C65);font-variant-numeric:tabular-nums}
+.ld-guide-list{flex:1;overflow-y:auto;padding:0 0 12px;scrollbar-width:thin;scrollbar-color:var(--rule-2,#2A3A47) transparent}
+.ld-guide-sec{padding:14px 16px 6px;font-size:12.5px;font-weight:600;color:var(--ink-2,#84929A);border-bottom:1px solid var(--rule,#1F2C37)}
+.ld-guide-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:7px 16px;border:0;border-bottom:1px solid var(--rule,#1F2C37);border-radius:0;
   background:none;color:inherit;cursor:pointer;font:inherit}
-.ld-guide-item:hover{background:rgba(110,230,215,.07)}
-.ld-guide-item.ld-guide-sel{background:rgba(110,230,215,.13);box-shadow:inset 2px 0 0 rgba(110,230,215,.8)}
-.ld-guide-dot{flex:none;width:9px;height:9px;border-radius:50%}
-.ld-guide-iname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:italic 15px/1.2 Georgia,"Iowan Old Style",serif;color:#e2f2f1}
-.ld-guide-ext .ld-guide-iname{color:#7d9799}
+.ld-guide-item:hover{background:var(--hull-2,#131E28)}
+.ld-guide-item.ld-guide-sel{background:var(--hull-2,#131E28);box-shadow:inset 2px 0 0 var(--accent,#E3A857)}
+.ld-guide-dot{flex:none;width:7px;height:7px;border-radius:50%;box-shadow:none!important}
+.ld-guide-iname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:italic 15px/1.25 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8)}
+.ld-guide-ext .ld-guide-iname{color:var(--ink-3,#4E5C65)}
 .ld-guide-ext .ld-guide-dot{opacity:.35}
-.ld-guide-inum{font:12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:#86b8b7;font-variant-numeric:tabular-nums}
-.ld-guide-ext .ld-guide-inum{color:#5a7476}
-.ld-guide-empty{padding:24px 16px;color:#6c9a9b;font-style:italic}
-.ld-guide-main{position:relative;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(110,230,215,.25) transparent}
+.ld-guide-inum{font-size:12.5px;color:var(--ink-2,#84929A);font-variant-numeric:tabular-nums}
+.ld-guide-ext .ld-guide-inum{color:var(--ink-3,#4E5C65)}
+.ld-guide-empty{padding:24px 16px;color:var(--ink-2,#84929A)}
+.ld-guide-main{position:relative;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--rule-2,#2A3A47) transparent}
 .ld-guide-plate{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);gap:0;min-height:100%}
-.ld-guide-fig{position:relative;min-height:340px;border-right:1px solid rgba(110,230,215,.12)}
+.ld-guide-fig{position:relative;min-height:340px;border-right:1px solid var(--rule,#1F2C37);background:var(--abyss,#060B11)}
 .ld-guide-fig canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.ld-guide-figlbl{position:absolute;left:18px;top:14px;font:italic 12px Georgia,serif;color:rgba(160,235,225,.6);letter-spacing:.04em;pointer-events:none}
-.ld-guide-info{padding:26px 28px 28px;display:flex;flex-direction:column;gap:16px}
-.ld-guide-common{font:600 11px/1 system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#8fd5cf}
-.ld-guide-latin{font:italic 400 40px/1.05 Georgia,"Iowan Old Style","Palatino Linotype",serif;color:#f1fbfa;margin:6px 0 0;word-break:break-word}
-.ld-guide-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;font-size:13px;color:#a9cacb}
-.ld-guide-badge{font:600 10.5px/1 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;padding:5px 8px;border-radius:5px}
-.ld-guide-live{color:#9ff5e2;background:rgba(80,230,190,.12);border:1px solid rgba(80,230,190,.35)}
-.ld-guide-dead{color:#c9b3b3;background:rgba(200,140,140,.08);border:1px solid rgba(200,140,140,.28)}
-.ld-guide-rule{height:1px;background:linear-gradient(90deg,rgba(110,230,215,.35),rgba(110,230,215,0));border:0;margin:0}
-.ld-guide-lbl{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#5f8f90;margin-bottom:6px}
-.ld-guide-anc{font:italic 14px/1.7 Georgia,serif;color:#9cbfbf}
-.ld-guide-link{border:0;background:none;padding:0;color:#bfeee8;font:inherit;cursor:pointer;border-bottom:1px solid rgba(110,230,215,.3)}
-.ld-guide-link:hover{color:#fff;border-bottom-color:rgba(110,230,215,.8)}
-.ld-guide-link.ld-guide-gone{color:#829a9b}
-.ld-guide-arrow{color:#4f7c7d;margin:0 6px;font-style:normal}
-.ld-guide-bars{display:grid;grid-template-columns:auto 1fr auto;gap:9px 12px;align-items:center;font-size:12px}
-.ld-guide-bk{color:#8db5b5;letter-spacing:.04em}
-.ld-guide-bv{font:11.5px ui-monospace,SFMono-Regular,Menlo,monospace;color:#7fa9a9;text-align:right;font-variant-numeric:tabular-nums;min-width:2.6em}
-.ld-guide-track{position:relative;height:6px;border-radius:3px;background:rgba(110,230,215,.08);border:1px solid rgba(110,230,215,.12)}
-.ld-guide-fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px}
-.ld-guide-diet{background:linear-gradient(90deg,hsl(165,70%,40%),hsl(45,60%,40%),hsl(355,75%,45%));opacity:.55}
-.ld-guide-mark{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.7)}
-.ld-guide-dlbl{display:flex;justify-content:space-between;grid-column:2;margin-top:-5px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#5f8f90}
-.ld-guide-desc{font:16px/1.6 Georgia,"Iowan Old Style",serif;color:#c4dcdc;margin:0}
-.ld-guide-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
-.ld-guide-btn.ld-guide-primary{border-color:rgba(110,230,215,.5);background:rgba(110,230,215,.14);color:#eafffb}
-.ld-guide-recs{padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;align-content:start}
-.ld-guide-rec{display:flex;gap:14px;align-items:center;text-align:left;padding:14px;border-radius:10px;cursor:pointer;color:inherit;font:inherit;
-  border:1px solid rgba(110,230,215,.16);background:rgba(110,230,215,.03);transition:background .15s,border-color .15s}
-.ld-guide-rec:hover{background:rgba(110,230,215,.09);border-color:rgba(110,230,215,.4)}
-.ld-guide-rec canvas{flex:none;width:84px;height:84px;border-radius:8px;border:1px solid rgba(110,230,215,.14)}
-.ld-guide-rk{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#7cc9c1}
-.ld-guide-rn{font:italic 19px/1.2 Georgia,serif;color:#f0fbfa;margin:4px 0 3px}
-.ld-guide-rv{font-size:12.5px;color:#93b5b5}
+.ld-guide-figlbl{position:absolute;left:16px;top:12px;font:12.5px var(--font-ui,system-ui,sans-serif);color:var(--ink-3,#4E5C65);font-variant-numeric:tabular-nums;pointer-events:none}
+.ld-guide-info{padding:24px 28px 28px;display:flex;flex-direction:column;gap:24px}
+.ld-guide-latin{font:italic 400 34px/1.1 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);margin:0;word-break:break-word}
+.ld-guide-common{order:2;font:400 14px/1.3 var(--font-ui,system-ui,sans-serif);color:var(--ink-2,#84929A);margin-top:6px}
+.ld-guide-info>div:first-child{display:flex;flex-direction:column}
+.ld-guide-status{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;font-size:14px;color:var(--ink-2,#84929A);font-variant-numeric:tabular-nums;margin-top:-12px}
+.ld-guide-status b{color:var(--ink,#CDD5D8)!important;font-weight:600}
+.ld-guide-badge{font:600 14px/1 var(--font-ui,system-ui,sans-serif);padding:0;border:0;background:none}
+.ld-guide-live{color:var(--ink,#CDD5D8)}
+.ld-guide-dead{color:var(--alarm,#D4634F)}
+.ld-guide-rule{height:1px;background:var(--rule,#1F2C37);border:0;margin:0}
+.ld-guide-lbl{font-size:12.5px;font-weight:600;color:var(--ink-2,#84929A);margin-bottom:8px}
+.ld-guide-anc{font:italic 15px/1.7 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink-2,#84929A)}
+.ld-guide-link{border:0;background:none;padding:0;color:var(--ink,#CDD5D8);font:inherit;cursor:pointer;border-bottom:1px solid var(--rule-2,#2A3A47)}
+.ld-guide-link:hover{border-bottom-color:var(--accent,#E3A857)}
+.ld-guide-link.ld-guide-gone{color:var(--ink-3,#4E5C65)}
+.ld-guide-arrow{color:var(--ink-3,#4E5C65);margin:0 6px;font-style:normal}
+.ld-guide-bars{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;font-size:14px}
+.ld-guide-bk{color:var(--ink-2,#84929A)}
+.ld-guide-bv{font-size:14px;color:var(--ink,#CDD5D8);text-align:right;font-variant-numeric:tabular-nums;min-width:3em}
+.ld-guide-track{position:relative;height:2px;border-radius:0;background:var(--rule,#1F2C37);border:0}
+.ld-guide-fill{position:absolute;left:0;top:0;bottom:0;border-radius:0;background:var(--ink-2,#84929A)!important}
+.ld-guide-diet-wrap .ld-guide-fill{background:var(--rule-2,#2A3A47)!important}
+.ld-guide-diet{opacity:1}
+.ld-guide-mark{position:absolute;top:50%;width:2px;height:12px;margin:-6px 0 0 -1px;border-radius:0;background:var(--accent,#E3A857);box-shadow:none}
+.ld-guide-dlbl{display:flex;justify-content:space-between;grid-column:2;margin-top:-6px;font-size:12.5px;color:var(--ink-3,#4E5C65)}
+.ld-guide-desc{font:16px/1.6 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);margin:0;max-width:60ch}
+.ld-guide-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto;padding-top:4px}
+.ld-guide-btn{min-height:36px}
+.ld-guide-btn.ld-guide-primary{border-color:var(--accent,#E3A857);background:var(--accent,#E3A857);color:var(--accent-ink,#1A1206);font-weight:600}
+.ld-guide-btn.ld-guide-primary:hover{background:#EDB86C;color:var(--accent-ink,#1A1206)}
+.ld-guide-recs{padding:16px 28px 28px;display:table;width:100%;box-sizing:border-box;border-collapse:collapse}
+.ld-guide-rec{display:table-row;text-align:left;cursor:pointer;color:inherit;font:inherit;border:0;border-bottom:1px solid var(--rule,#1F2C37);background:none;width:100%}
+.ld-guide-rec:hover{background:var(--hull-2,#131E28)}
+.ld-guide-rec>canvas,.ld-guide-rec>span{display:table-cell;vertical-align:middle}
+.ld-guide-rec canvas{width:44px;height:44px;margin:8px 0;border-radius:var(--r-1,2px)}
+.ld-guide-rec>span{padding:10px 0 10px 16px}
+.ld-guide-rec>span>div{display:inline-block;vertical-align:baseline}
+.ld-guide-rk{width:12em;font-size:14px;color:var(--ink-2,#84929A)}
+.ld-guide-rn{width:16em;font:italic 17px/1.3 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);margin:0 16px 0 0}
+.ld-guide-rv{font-size:14px;color:var(--ink,#CDD5D8);font-variant-numeric:tabular-nums}
 @media (max-width:820px){
   .ld-guide-modal{width:100vw;height:100%;border-radius:0;border:0;grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
-  .ld-guide-root{background:rgba(0,4,10,.9)}
+  .ld-guide-root{background:var(--abyss,#060B11)}
   .ld-guide-head{gap:8px;padding:8px 8px 8px 14px}
+  .ld-guide-title{font-size:20px}
   .ld-guide-title small{display:none}
   .ld-guide-tab{min-height:40px}
   .ld-guide-item{min-height:40px}
   .ld-guide-search{min-height:40px}
-  .ld-guide-side{border-right:0;border-bottom:1px solid rgba(110,230,215,.14);max-height:30vh}
+  .ld-guide-side{border-right:0;border-bottom:1px solid var(--rule,#1F2C37);max-height:30vh}
   .ld-guide-search{margin:10px 12px 4px}
   .ld-guide-plate{grid-template-columns:1fr}
-  .ld-guide-fig{min-height:0;height:min(48vh,320px);border-right:0;border-bottom:1px solid rgba(110,230,215,.12)}
-  .ld-guide-info{padding:18px 18px 24px;gap:14px}
-  .ld-guide-latin{font-size:30px}
-  .ld-guide-recs{padding:14px;grid-template-columns:1fr}
+  .ld-guide-fig{min-height:0;height:min(48vh,320px);border-right:0;border-bottom:1px solid var(--rule,#1F2C37)}
+  .ld-guide-info{padding:18px 16px 24px;gap:20px}
+  .ld-guide-latin{font-size:28px}
+  .ld-guide-recs{padding:8px 16px 20px}
+  .ld-guide-rk,.ld-guide-rn{width:auto;display:block!important}
+  .ld-guide-rec>span>div{display:block}
 }
 @media (prefers-reduced-motion:reduce){.ld-guide-root,.ld-guide-modal{transition:none}}
 `;
@@ -294,6 +303,18 @@ function injectStyles() {
   s.id = 'ld-guide-style';
   s.textContent = CSS;
   document.head.appendChild(s);
+}
+
+// Canvas text needs the webfonts in memory; wait briefly, then draw regardless.
+function whenFontsReady() {
+  if (!document.fonts || !document.fonts.load) return Promise.resolve();
+  const loads = Promise.all([
+    document.fonts.load('italic 400 40px "Spectral"'),
+    document.fonts.load('400 18px "Spectral"'),
+    document.fonts.load('400 16px "IBM Plex Sans Condensed"'),
+    document.fonts.load('500 16px "IBM Plex Sans Condensed"'),
+  ]).catch(() => {});
+  return Promise.race([loads, new Promise((r) => setTimeout(r, 1200))]);
 }
 
 // ---------------------------------------------------------------- component
@@ -307,7 +328,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
   root.innerHTML = `
     <div class="ld-guide-modal">
       <header class="ld-guide-head">
-        <h2 class="ld-guide-title" style="margin:0">Field Guide<small>species of this sea</small></h2>
+        <h2 class="ld-guide-title" style="margin:0">Field guide<small>Species recorded in this sea</small></h2>
         <div class="ld-guide-tabs" role="tablist">
           <button class="ld-guide-tab" role="tab" data-tab="plates" aria-selected="true">Plates</button>
           <button class="ld-guide-tab" role="tab" data-tab="records" aria-selected="false">Records</button>
@@ -384,9 +405,9 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     const key = q + '|' + selectedId + '|' + L.map((s) => s.id + ':' + s.count).join(',') + '|' + E.map((s) => s.id).join(',');
     if (!force && key === listKey) return;
     listKey = key;
-    countEl.textContent = `${living.length} living · ${extinct.length} extinct`;
+    countEl.textContent = `${living.length} living, ${extinct.length} extinct`;
     const item = (s, ext) => `<button class="ld-guide-item${ext ? ' ld-guide-ext' : ''}${s.id === selectedId ? ' ld-guide-sel' : ''}" role="option" aria-selected="${s.id === selectedId}" data-id="${s.id}" title="${esc(commonName(s))}">
-      <span class="ld-guide-dot" style="background:hsl(${traitsOf(s).hue},90%,60%);box-shadow:0 0 6px hsl(${traitsOf(s).hue},90%,55%)"></span>
+      <span class="ld-guide-dot" style="background:hsl(${traitsOf(s).hue},90%,60%);"></span>
       <span class="ld-guide-iname">${ext ? '† ' : ''}${esc(s.name)}</span>
       <span class="ld-guide-inum">${ext ? tides(lifespan(s, world.tick)) + 't' : fmt(s.count)}</span></button>`;
     let html = '';
@@ -414,20 +435,20 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     const more = p ? '<span class="ld-guide-arrow">→</span>…' : '';
     const anc = chain.length
       ? chain.map((a) => `<button class="ld-guide-link${a.extinctTick != null ? ' ld-guide-gone' : ''}" data-id="${a.id}">${a.extinctTick != null ? '† ' : ''}${esc(a.name)}</button>`).join('<span class="ld-guide-arrow">→</span>') + more
-      : `<span>${sp.parentId == null ? 'A founding lineage — no known ancestor.' : 'Ancestor unrecorded.'}</span>`;
+      : `<span>${sp.parentId == null ? 'A founding lineage with no known ancestor.' : 'Ancestor unrecorded.'}</span>`;
     const nd = daughters(sp.id);
     const bar = (label, k, v, txt, frac = norm(k, v)) => `<span class="ld-guide-bk">${label}</span>
-      <span class="ld-guide-track"><span class="ld-guide-fill" style="width:${(frac * 100).toFixed(1)}%;background:linear-gradient(90deg,hsla(${t.hue},80%,45%,.5),hsl(${t.hue},90%,62%))"></span></span>
+      <span class="ld-guide-track"><span class="ld-guide-fill" style="width:${(frac * 100).toFixed(1)}%"></span></span>
       <span class="ld-guide-bv">${txt ?? v.toFixed(2)}</span>`;
     infoEl.innerHTML = `
       <div>
-        <div class="ld-guide-common">${esc(commonName(sp))}</div>
         <h2 class="ld-guide-latin">${esc(sp.name)}</h2>
+        <div class="ld-guide-common">${esc(commonName(sp))}</div>
       </div>
       <div class="ld-guide-status">
-        ${alive ? `<span class="ld-guide-badge ld-guide-live">Living</span><span><b style="color:#e7fbf8">${fmt(sp.count)}</b> ${sp.count === 1 ? 'individual' : 'individuals'} · peak ${fmt(sp.peak)}</span>`
+        ${alive ? `<span class="ld-guide-badge ld-guide-live">Living</span><span><b>${fmt(sp.count)}</b> ${sp.count === 1 ? 'individual' : 'individuals'}, peak ${fmt(sp.peak)}</span>`
           : `<span class="ld-guide-badge ld-guide-dead">Extinct</span><span>peak ${fmt(sp.peak)} individuals</span>`}
-        <span>${alive ? `since tick ${fmt(sp.bornTick)}` : `tick ${fmt(sp.bornTick)} → ${fmt(sp.extinctTick)}`} · ${tides(life)} tides${nd ? ` · ${nd} daughter species` : ''}</span>
+        <span>${alive ? `Since tick ${fmt(sp.bornTick)}` : `Ticks ${fmt(sp.bornTick)} to ${fmt(sp.extinctTick)}`}</span><span>${tides(life)} tides</span>${nd ? `<span>${nd} daughter species</span>` : ''}
       </div>
       <hr class="ld-guide-rule">
       <div><div class="ld-guide-lbl">Ancestry</div><div class="ld-guide-anc">${anc}</div></div>
@@ -445,9 +466,9 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
       <p class="ld-guide-desc">${esc(describe(sp))}</p>
       <div class="ld-guide-actions">
         <button class="ld-guide-btn ld-guide-primary" data-act="save">Save card</button>
-        ${alive ? '<button class="ld-guide-btn" data-act="locate">Show in the deep</button>' : ''}
+        ${alive ? '<button class="ld-guide-btn" data-act="locate">Find in ocean</button>' : ''}
       </div>`;
-    figLbl.textContent = `Pl. ${sp.id} — ${sp.name}`;
+    figLbl.textContent = `Plate ${sp.id}`;
   }
 
   // ---------- records ----------
@@ -517,76 +538,76 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
   function saveCard() {
     const sp = world && world.species.get(selectedId);
     if (!sp) return;
+    const time = (performance.now() - t0) / 1000;
+    whenFontsReady().then(() => drawCard(sp, time));
+  }
+  function drawCard(sp, time) {
+    const SERIF = '"Spectral", Georgia, serif';
+    const SANS = '"IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif';
     const W = 1200, H = 675;
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
-    g.fillStyle = '#030a10'; g.fillRect(0, 0, W, H);
-    drawPlate(g, sp, 0, 0, 640, H, (performance.now() - t0) / 1000, 0.4, { scaleBar: false });
-    // right panel
+    g.fillStyle = '#060B11'; g.fillRect(0, 0, W, H);
+    drawPlate(g, sp, 0, 0, 640, H, time, 0.4, { scaleBar: false });
+    // right panel: solid hull with a single hairline
     const px = 640;
-    const pg = g.createLinearGradient(px, 0, W, H);
-    pg.addColorStop(0, '#071722'); pg.addColorStop(1, '#03090f');
-    g.fillStyle = pg; g.fillRect(px, 0, W - px, H);
-    g.fillStyle = 'rgba(110,230,215,.35)'; g.fillRect(px, 0, 1, H);
-    g.strokeStyle = 'rgba(110,230,215,.22)'; g.lineWidth = 1;
-    g.strokeRect(14.5, 14.5, W - 29, H - 29);
+    g.fillStyle = '#0D151D'; g.fillRect(px, 0, W - px, H);
+    g.fillStyle = '#1F2C37'; g.fillRect(px, 0, 1, H);
     const t = traitsOf(sp);
-    const x = px + 52;
-    let y = 92;
+    const x = px + 52, right = W - 52;
+    let y = 118;
     g.textBaseline = 'alphabetic';
-    g.fillStyle = '#8fd5cf';
-    g.font = '600 15px system-ui, sans-serif';
-    spaced(g, commonName(sp).toUpperCase(), x, y, 3.2);
-    y += 58;
-    g.fillStyle = '#f1fbfa';
+    g.fillStyle = '#CDD5D8';
     let fs = 50;
-    g.font = `italic ${fs}px Georgia, "Iowan Old Style", serif`;
-    while (g.measureText(sp.name).width > W - x - 50 && fs > 28) { fs -= 2; g.font = `italic ${fs}px Georgia, serif`; }
+    g.font = `italic 400 ${fs}px ${SERIF}`;
+    while (g.measureText(sp.name).width > right - x && fs > 28) { fs -= 2; g.font = `italic 400 ${fs}px ${SERIF}`; }
     g.fillText(sp.name, x, y);
-    y += 36;
-    g.font = '17px system-ui, sans-serif';
-    g.fillStyle = sp.extinctTick == null ? '#9ff5e2' : '#c9b3b3';
+    y += 34;
+    g.fillStyle = '#84929A'; g.font = `400 19px ${SANS}`;
+    g.fillText(commonName(sp), x, y);
+    y += 30;
     const life = lifespan(sp, world.tick);
-    g.fillText(sp.extinctTick == null ? `Living — ${plural(sp.count, 'individual')} · ${tides(life)} tides` : `Extinct — lived ${tides(life)} tides`, x, y);
-    y += 26;
-    const grd = g.createLinearGradient(x, 0, W - 50, 0);
-    grd.addColorStop(0, 'rgba(110,230,215,.45)'); grd.addColorStop(1, 'rgba(110,230,215,0)');
-    g.fillStyle = grd; g.fillRect(x, y, W - x - 50, 1);
-    y += 40;
+    g.font = `500 17px ${SANS}`;
+    g.fillStyle = sp.extinctTick == null ? '#CDD5D8' : '#D4634F';
+    const status = sp.extinctTick == null ? 'Living' : 'Extinct';
+    g.fillText(status, x, y);
+    const sw = g.measureText(status).width;
+    g.fillStyle = '#84929A'; g.font = `400 17px ${SANS}`;
+    g.fillText(sp.extinctTick == null ? `${plural(sp.count, 'individual')}, ${tides(life)} tides` : `lived ${tides(life)} tides`, x + sw + 14, y);
+    y += 28;
+    g.fillStyle = '#1F2C37'; g.fillRect(x, y, right - x, 1);
+    y += 44;
     const rows = [['Size', 'size'], ['Speed', 'speed'], ['Sense', 'sense'], ['Glow', 'glow'], ['Fertility', 'fertility'], ['Diet', 'diet']];
-    const bx = x + 110, bw = W - bx - 110;
+    const bx = x + 100, bw = right - bx - 70;
     for (const [lab, k] of rows) {
-      g.fillStyle = '#8db5b5'; g.font = '15px system-ui, sans-serif';
+      g.fillStyle = '#84929A'; g.font = `400 16px ${SANS}`; g.textAlign = 'left';
       g.fillText(lab, x, y + 5);
-      g.fillStyle = 'rgba(110,230,215,.1)';
-      roundRect(g, bx, y - 4, bw, 8, 4); g.fill();
+      g.fillStyle = '#1F2C37'; g.fillRect(bx, y - 1, bw, 2);
       if (k === 'diet') {
-        const dg = g.createLinearGradient(bx, 0, bx + bw, 0);
-        dg.addColorStop(0, 'hsla(165,70%,40%,.6)'); dg.addColorStop(0.5, 'hsla(45,60%,40%,.6)'); dg.addColorStop(1, 'hsla(355,75%,45%,.6)');
-        g.fillStyle = dg; roundRect(g, bx, y - 4, bw, 8, 4); g.fill();
-        g.fillStyle = '#fff'; g.beginPath(); g.arc(bx + bw * t.diet, y, 7, 0, TAU); g.fill();
-        g.fillStyle = '#5f8f90'; g.font = '11px system-ui, sans-serif';
-        g.fillText('GRAZER', bx, y + 24);
-        g.textAlign = 'right'; g.fillText('PREDATOR', bx + bw, y + 24); g.textAlign = 'left';
+        g.fillStyle = '#2A3A47'; g.fillRect(bx, y - 1, bw, 2);
+        g.fillStyle = '#E3A857'; g.fillRect(Math.round(bx + bw * t.diet) - 1, y - 7, 2, 14);
+        g.fillStyle = '#4E5C65'; g.font = `400 13px ${SANS}`;
+        g.fillText('Grazer', bx, y + 24);
+        g.textAlign = 'right'; g.fillText('Predator', bx + bw, y + 24); g.textAlign = 'left';
       } else {
-        const fg = g.createLinearGradient(bx, 0, bx + bw, 0);
-        fg.addColorStop(0, `hsla(${t.hue},80%,45%,.55)`); fg.addColorStop(1, `hsl(${t.hue},90%,62%)`);
         const f = k === 'fertility' ? fert(t) : norm(k, t[k]);
-        g.fillStyle = fg; roundRect(g, bx, y - 4, Math.max(8, bw * f), 8, 4); g.fill();
+        g.fillStyle = '#84929A'; g.fillRect(bx, y - 1, Math.max(2, bw * f), 2);
       }
-      g.fillStyle = '#7fa9a9'; g.font = '14px ui-monospace, Menlo, monospace'; g.textAlign = 'right';
-      g.fillText(k === 'fertility' ? Math.round(fert(t) * 100) + '%' : t[k].toFixed(2), W - 52, y + 5); g.textAlign = 'left';
+      g.fillStyle = '#CDD5D8'; g.font = `400 16px ${SANS}`; g.textAlign = 'right';
+      if ('fontVariantNumeric' in g) g.fontVariantNumeric = 'tabular-nums';
+      g.fillText(k === 'fertility' ? Math.round(fert(t) * 100) + '%' : t[k].toFixed(2), right, y + 5); g.textAlign = 'left';
       y += 38;
     }
-    y += 18;
-    g.fillStyle = '#c4dcdc'; g.font = 'italic 17px Georgia, serif';
-    y = wrap(g, describe(sp), x, y, W - x - 52, 25, 3);
+    y += 22;
+    g.fillStyle = '#CDD5D8'; g.font = `400 18px ${SERIF}`;
+    y = wrap(g, describe(sp), x, y, right - x, 27, 3);
     // footer
-    g.fillStyle = 'rgba(160,235,225,.55)'; g.font = '13px system-ui, sans-serif';
-    spaced(g, `LUMEN DEEP  ·  SEED ${world.seed}  ·  TICK ${fmt(world.tick)}`, x, H - 40, 1.6);
-    g.fillStyle = 'rgba(160,235,225,.5)'; g.font = 'italic 14px Georgia, serif';
-    g.fillText(`Pl. ${sp.id}`, 40, H - 40);
+    g.fillStyle = '#4E5C65'; g.font = `400 14px ${SANS}`;
+    g.fillText(`Lumen Deep, seed ${world.seed}, tick ${fmt(world.tick)}`, x, H - 40);
+    g.fillStyle = '#84929A'; g.font = `400 14px ${SANS}`;
+    g.fillText(`Plate ${sp.id}`, 40, H - 40);
+    g.fillStyle = '#E3A857'; g.fillRect(x, H - 72, 24, 2);
 
     cv.toBlob((blob) => {
       if (!blob) return;
@@ -599,14 +620,6 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
     }, 'image/png');
-  }
-  function spaced(g, text, x, y, sp) {
-    for (const ch of text) { g.fillText(ch, x, y); x += g.measureText(ch).width + sp; }
-  }
-  function roundRect(g, x, y, w, h, r) {
-    g.beginPath();
-    g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
   }
   function wrap(g, text, x, y, maxW, lh, maxLines) {
     const words = text.split(' ');
@@ -734,7 +747,9 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     root.inert = true;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
-    if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    if (lastFocus && lastFocus.focus && lastFocus.isConnected && !root.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    // Never leave focus parked on the hidden search box: it would swallow the next shortcut key.
+    if (root.contains(document.activeElement)) document.activeElement.blur();
   }
 
   return {

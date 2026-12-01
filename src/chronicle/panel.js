@@ -1,5 +1,5 @@
 // Lumen Deep — Chronicle panel: a field journal at the bottom of the sea.
-// Self-contained: injects its own <style> (classes prefixed ld-chron-) and a Google Fonts <link>.
+// Self-contained: injects its own <style> (classes prefixed ld-chron-); fonts load globally.
 //
 //   const panel = createChroniclePanel(containerEl, chronicle, { onSelectSpecies(id) {}, onClose() {} });
 //   panel.update(world);   // call every frame; DOM work is throttled to ~2 Hz
@@ -11,60 +11,49 @@
 import { TIDE } from './chronicle.js';
 
 const STYLE_ID = 'ld-chron-style';
-const FONT_ID = 'ld-chron-font';
 const THROTTLE_MS = 500;
 const MAX_NODES = 200;
 
 const CSS = `
 .ld-chron{position:fixed;top:var(--ld-top,80px);right:var(--ld-gap,12px);bottom:var(--ld-gap,12px);width:360px;max-width:calc(100vw - 24px);z-index:40;
-  display:flex;flex-direction:column;color:#d8ecf2;font:13px/1.45 var(--font,'Space Grotesk',system-ui,sans-serif);
-  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));
-  border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:var(--r,14px);overflow:hidden;
-  box-shadow:var(--ld-panel-shadow,0 18px 50px -18px rgba(0,0,0,.75));
-  backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));-webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
-  opacity:0;visibility:hidden;transform:translateX(16px);pointer-events:none;
-  transition:opacity .3s ease,transform .35s cubic-bezier(.2,.7,.2,1),visibility 0s .35s}
-.ld-chron.ld-chron-open{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .3s ease,transform .35s cubic-bezier(.2,.7,.2,1)}
-.ld-chron-head{position:relative;display:flex;align-items:center;gap:10px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;
-  border-bottom:1px solid rgba(130,222,255,.10)}
-.ld-chron-dot0{flex:none;width:7px;height:7px;border-radius:50%;background:#f2e7c9;box-shadow:0 0 10px rgba(255,220,150,.7)}
-.ld-chron-titles{flex:1;min-width:0}
-.ld-chron-title{margin:0;font:600 11.5px/1.2 var(--font,'Space Grotesk',system-ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2,#9db8cb)}
-.ld-chron-sub{margin-top:3px;font:10.5px/1.3 var(--mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:.04em;color:var(--ink-3,#64819a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ld-chron-close{flex:none;width:var(--ld-close,32px);height:var(--ld-close,32px);border-radius:var(--r-sm,9px);border:1px solid var(--line-2,rgba(130,222,255,.26));
-  background:rgba(130,222,255,.06);color:var(--ink-2,#9db8cb);font:18px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
-  transition:background .15s,border-color .15s,color .15s}
-.ld-chron-close:hover{background:rgba(130,222,255,.14);border-color:rgba(130,222,255,.45);color:#def1fb}
-.ld-chron-close:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
-.ld-chron-list{font:13.5px/1.55 Georgia,"Times New Roman",serif;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 0 18px;
-  scrollbar-width:thin;scrollbar-color:rgba(130,222,255,.2) transparent;
-  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 28px),transparent);-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 28px),transparent)}
-.ld-chron-empty{padding:28px 22px;color:rgba(170,205,220,.55);font-style:italic}
-.ld-chron-entry{position:relative;padding:12px 20px 12px 38px;border-bottom:1px solid rgba(130,222,255,.06)}
-.ld-chron-entry::before{content:"";position:absolute;left:23px;top:0;bottom:0;width:1px;background:linear-gradient(180deg,rgba(130,222,255,.10),rgba(130,222,255,.03))}
-.ld-chron-dot{position:absolute;left:18px;top:17px;width:11px;height:11px;border-radius:50%;
-  background:var(--h);box-shadow:0 0 10px var(--h),0 0 2px var(--h);opacity:.9}
-.ld-chron-date{font:10.5px/1.2 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:rgba(150,195,212,.6)}
-.ld-chron-etitle{margin:3px 0 1px;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:600;font-size:18px;line-height:1.15;color:#f2e7c9}
-.ld-chron-text{margin:3px 0 0;color:#cfe3ea}
-.ld-chron-text i[data-species]{font-style:italic;color:#9fefff;cursor:pointer;border-bottom:1px dotted rgba(140,235,255,.4);transition:color .15s,border-color .15s}
-.ld-chron-text i[data-species]:hover{color:#e6fcff;border-bottom-color:rgba(200,250,255,.9);text-shadow:0 0 8px rgba(120,230,255,.5)}
-.ld-chron-text i[data-species]:focus-visible{outline:1px solid rgba(140,235,255,.7);outline-offset:1px}
-.ld-chron-k-extinction .ld-chron-text,.ld-chron-k-mass-extinction .ld-chron-text,.ld-chron-k-fleeting .ld-chron-text{color:#bfd0d8}
-.ld-chron-k-fleeting .ld-chron-text{font-size:12.5px;opacity:.85}
-.ld-chron-new{animation:ld-chron-in .9s ease both}
-.ld-chron-new .ld-chron-dot{animation:ld-chron-pulse 1.8s ease-out 1}
-@keyframes ld-chron-in{from{opacity:0;transform:translateY(-6px);background:rgba(120,230,255,.08)}to{opacity:1;transform:none;background:transparent}}
-@keyframes ld-chron-pulse{0%{box-shadow:0 0 0 0 var(--h),0 0 10px var(--h)}100%{box-shadow:0 0 0 10px transparent,0 0 10px var(--h)}}
+  display:flex;flex-direction:column;color:var(--ink,#CDD5D8);font:14px/1.45 var(--font-ui,"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif);
+  background:var(--hull,#0D151D);border:1px solid var(--rule,#1F2C37);border-radius:var(--r-2,6px);overflow:hidden;
+  opacity:0;visibility:hidden;transform:translateX(8px);pointer-events:none;
+  transition:opacity .16s cubic-bezier(.2,.7,.2,1),transform .16s cubic-bezier(.2,.7,.2,1),visibility 0s .16s}
+.ld-chron.ld-chron-open{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition:opacity .16s cubic-bezier(.2,.7,.2,1),transform .16s cubic-bezier(.2,.7,.2,1)}
+.ld-chron-head{position:relative;display:flex;align-items:center;gap:10px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule,#1F2C37)}
+.ld-chron-dot0{display:none}
+.ld-chron-titles{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}
+.ld-chron-title{margin:0;flex:none;font:600 17px/1.2 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);color:var(--ink,#CDD5D8)}
+.ld-chron-sub{min-width:0;font-size:12.5px;line-height:1.3;font-variant-numeric:tabular-nums;color:var(--ink-2,#84929A);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-chron-close{flex:none;width:var(--ld-close,32px);height:var(--ld-close,32px);border-radius:var(--r-1,2px);border:0;background:transparent;color:var(--ink-2,#84929A);
+  font:20px/1 var(--font-ui,system-ui,sans-serif);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;transition:background .12s,color .12s}
+.ld-chron-close:hover{background:var(--hull-2,#131E28);color:var(--ink,#CDD5D8)}
+.ld-chron-close:focus-visible{outline:2px solid var(--accent,#E3A857);outline-offset:1px}
+.ld-chron-list{font:15px/1.55 var(--font-serif,"Spectral",Georgia,serif);flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 0 16px;
+  scrollbar-width:thin;scrollbar-color:var(--rule-2,#2A3A47) transparent}
+.ld-chron-empty{padding:24px 16px;color:var(--ink-2,#84929A);font-style:italic}
+.ld-chron-entry{position:relative;padding:14px 16px 14px 20px;border-bottom:1px solid var(--rule,#1F2C37)}
+.ld-chron-dot{position:absolute;left:8px;top:16px;bottom:16px;width:2px;border-radius:1px;background:var(--h);opacity:.7}
+.ld-chron-date{font:12.5px/1.2 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);font-variant-numeric:tabular-nums;color:var(--ink-2,#84929A)}
+.ld-chron-etitle{margin:4px 0 0;font:italic 400 18px/1.25 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8)}
+.ld-chron-text{margin:4px 0 0;color:var(--ink,#CDD5D8)}
+.ld-chron-text i[data-species]{font-style:italic;color:var(--ink,#CDD5D8);cursor:pointer;text-decoration:underline;text-decoration-color:var(--ink-3,#4E5C65);text-underline-offset:3px;transition:color .12s,text-decoration-color .12s}
+.ld-chron-text i[data-species]:hover{color:var(--accent,#E3A857);text-decoration-color:var(--accent,#E3A857)}
+.ld-chron-text i[data-species]:focus-visible{outline:2px solid var(--accent,#E3A857);outline-offset:1px}
+.ld-chron-k-extinction .ld-chron-text,.ld-chron-k-mass-extinction .ld-chron-text,.ld-chron-k-fleeting .ld-chron-text{color:var(--ink-2,#84929A)}
+.ld-chron-k-fleeting .ld-chron-text{font-size:14px}
+.ld-chron-new{animation:ld-chron-in .24s ease both}
+@keyframes ld-chron-in{from{opacity:0}to{opacity:1}}
 @media (max-width:699px){
   .ld-chron{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;height:min(72vh,620px);max-height:calc(100% - var(--ld-top,150px));
-    border-radius:16px 16px 0 0;border-bottom:none;transform:translateY(24px);padding-bottom:env(safe-area-inset-bottom,0px)}
+    border-radius:var(--r-2,6px) var(--r-2,6px) 0 0;border-bottom:none;transform:translateY(16px);padding-bottom:env(safe-area-inset-bottom,0px)}
   .ld-chron.ld-chron-open{transform:none}
-  .ld-chron-head{padding-top:16px}
-  .ld-chron-head::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:rgba(160,220,240,.25)}
+  .ld-chron-head{padding-top:14px}
+  .ld-chron-head::before{content:"";position:absolute;left:50%;top:6px;width:32px;height:3px;margin-left:-16px;border-radius:2px;background:var(--rule-2,#2A3A47)}
   .ld-chron-text i[data-species]{padding:2px 0}
 }
-@media (prefers-reduced-motion:reduce){.ld-chron,.ld-chron-new,.ld-chron-new .ld-chron-dot{transition:none;animation:none}}
+@media (prefers-reduced-motion:reduce){.ld-chron,.ld-chron-new{transition:none;animation:none}}
 `;
 
 function injectAssets() {
@@ -74,13 +63,6 @@ function injectAssets() {
     st.id = STYLE_ID;
     st.textContent = CSS;
     document.head.appendChild(st);
-  }
-  if (!document.getElementById(FONT_ID)) {
-    const link = document.createElement('link');
-    link.id = FONT_ID;
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,500;1,600&display=swap';
-    document.head.appendChild(link);
   }
 }
 
@@ -92,15 +74,14 @@ export function createChroniclePanel(container, chronicle, { onSelectSpecies, on
   root.setAttribute('aria-hidden', 'true');
   root.innerHTML = `
     <header class="ld-chron-head">
-      <span class="ld-chron-dot0" aria-hidden="true"></span>
       <div class="ld-chron-titles">
-        <h2 class="ld-chron-title">The Chronicle</h2>
+        <h2 class="ld-chron-title">Chronicle</h2>
         <div class="ld-chron-sub">A natural history of this sea</div>
       </div>
       <button class="ld-chron-close" type="button" aria-label="Close chronicle" title="Close (J)">&times;</button>
     </header>
     <div class="ld-chron-list" role="log" aria-live="polite">
-      <div class="ld-chron-empty">The journal is open; the first lamp is being lowered…</div>
+      <div class="ld-chron-empty">The journal is open. The first lamp is being lowered.</div>
     </div>`;
   root.inert = true;
   container.appendChild(root);
@@ -177,7 +158,8 @@ export function createChroniclePanel(container, chronicle, { onSelectSpecies, on
       lastRender = now;
       sync(world);
       if (world) {
-        const t = `Field notes · Tide ${Math.floor(world.tick / TIDE) + 1} · ${chronicle.entries.length} entries`;
+        const n = chronicle.entries.length;
+        const t = `Tide ${Math.floor(world.tick / TIDE) + 1}, ${n} ${n === 1 ? 'entry' : 'entries'}`;
         if (t !== subText) { subText = t; sub.textContent = t; }
       }
     },
