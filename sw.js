@@ -6,7 +6,7 @@
  * Regenerate the module list in PRECACHE (from the repo root):
  *   find src -name '*.js' | sort | sed "s#.*#  './&',#"
  */
-const CACHE = 'lumen-deep-v1';
+const CACHE = 'lumen-deep-v2';
 const FONT_CACHE = 'lumen-deep-fonts-v1';
 
 const PRECACHE = [
@@ -20,6 +20,8 @@ const PRECACHE = [
   './icons/icon-maskable-512.png',
   './icons/apple-touch-icon.png',
   './src/audio/audio.js',
+  './src/recorder/recorder.js',
+  './src/report/report.js',
   './src/challenges/challenges.js',
   './src/challenges/panel.js',
   './src/chronicle/chronicle.js',
