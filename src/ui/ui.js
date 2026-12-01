@@ -139,6 +139,8 @@ export function createUI(opts = {}) {
       opts.onSave ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onSave'); } }, iconEl('save'), 'Save dive') : null,
       opts.onLoad ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onLoad'); } }, iconEl('load'), 'Load dive') : null) : null,
     el('button', { class: 'btn btn-block', onclick: () => { openPop(null, false); call('onTogglePanel', 'photo'); } }, iconEl('camera'), 'Photo mode'),
+    el('button', { class: 'btn btn-block', onclick: () => { openPop(null, false); call('onTogglePanel', 'record'); } }, 'Record clip (R)'),
+    el('button', { class: 'btn btn-block', onclick: () => { openPop(null, false); call('onTogglePanel', 'report'); } }, 'Export report (X)'),
     el('button', { class: 'btn btn-block lens-open', onclick: () => { openPop(null, false); call('onTogglePanel', 'lens'); } }, iconEl('lens'), 'Lenses'),
     opts.onReplayTour ? el('button', { class: 'btn btn-block tour-replay', onclick: () => { openPop(null, false); call('onReplayTour'); } }, 'Replay tour') : null);
   const saveBtn = opts.onSave ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Save dive (Ctrl+S)', title: 'Save dive · Ctrl/⌘ S', html: icon('save'), onclick: () => call('onSave') }) : null;
@@ -150,7 +152,7 @@ export function createUI(opts = {}) {
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× to 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
     ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['L', 'Genome Lab'], ['A', 'Challenges'], ['Y', 'Timeline (rewind)'],
-    ['V', 'Lenses (⇧V cycles)'], ['C', 'Cinema mode'], ['K', 'Photo mode'], ['N', 'Mini-map'], ['R', 'Record clip'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
+    ['V', 'Lenses (⇧V cycles)'], ['C', 'Cinema mode'], ['K', 'Photo mode'], ['N', 'Mini-map'], ['R', 'Record clip'], ['X', 'Export report'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
     el('div', { class: 'pop-title' }, 'Shortcuts'),

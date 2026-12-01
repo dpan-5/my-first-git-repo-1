@@ -33,6 +33,7 @@ You don't control the creatures directly. You can watch them, inspect individual
 - **Scenarios**: six preset starting worlds on the start screen (*The long peace*, *Red ocean*, *Cambrian explosion*, *The great thinning*, *Island reefs*, *Lone survivors*), each picked by simulating hundreds of seeds and described only by what was measured. Link one directly with `?scenario=red-ocean`.
 - **Installable & offline**: a service worker and web manifest let you install Lumen Deep and run it offline.
 - **Mini-map** (`N`) and **spatial audio**: a sonar overview of the whole ocean; selecting a creature plays a sonar ping, each species has its own timbre, and sounds pan and fade with the camera.
+- **Clips & reports**: record a WebM clip of the ocean (`R`, also during cinema mode), or export a self-contained, printable HTML expedition report (`X`) with charts, a species table, the phylogeny and the Chronicle.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
 
 | | |
@@ -72,6 +73,8 @@ You don't control the creatures directly. You can watch them, inspect individual
 | `V` / `Shift V` | Lens picker / cycle lenses |
 | `K` | Photo mode |
 | `N` | Mini-map |
+| `R` | Record a WebM clip (works during cinema) |
+| `X` | Export an expedition report (HTML) |
 | `C` | Cinema mode |
 | `H` | Hide the interface |
 | `Ctrl/⌘ S` / `Ctrl/⌘ O` | Save / load a world |
