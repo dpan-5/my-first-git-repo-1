@@ -7,6 +7,8 @@ import { createTreeView } from './lineage/tree.js';
 import { createControls } from './controls/controls.js';
 import { createFieldGuide } from './fieldguide/fieldguide.js';
 import { createDirector } from './cinema/director.js';
+import { createChallenges } from './challenges/challenges.js';
+import { createChallengesPanel, createUnlockToaster } from './challenges/panel.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
 import { saveToFile, loadFromFile, autosave, autosaveSync, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
@@ -69,6 +71,8 @@ document.body.appendChild(ctlHost);
 const controls = createControls(ctlHost, {
   getWorld: () => state.world,
   onPower(name, info) {
+    // Presets and slider resets aren't interventions; only god powers break "Hands off".
+    if (!['preset', 'restore', 'ice-end'].includes(name)) challenges.notePower(name);
     if (['redtide', 'plague', 'bloom', 'grazers', 'predators', 'ice'].includes(name)) {
       ui.handleEvents?.([{ type: 'power', name, label: info?.label, count: info?.count, x: 0, y: 0, hue: 180 }], state.world);
     }
@@ -81,6 +85,10 @@ const guide = createFieldGuide(document.body, {
 const director = createDirector({ renderer, overlayParent: document.body, canvas });
 director.onStop(() => { state.following = null; });
 
+const challenges = createChallenges();
+const chalPanel = createChallengesPanel(document.body, challenges);
+const toaster = createUnlockToaster(document.body, challenges);
+
 const chronicle = createChronicle();
 const chronHost = document.createElement('div');
 chronHost.id = 'chronicle-host';
@@ -89,7 +97,7 @@ const chronPanel = createChroniclePanel(chronHost, chronicle, { onSelectSpecies(
 const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
 
 const panels = {
-  tree, controls, chronicle: chronPanel,
+  tree, controls, chronicle: chronPanel, challenges: chalPanel,
   cinema: { toggle: () => { if (state.started) director.toggle(); } },
   guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
 };
@@ -102,6 +110,7 @@ function swapWorld(w) {
   state.world = w;
   acc = 0;
   tree.update(w);
+  challenges.resetRun();
   select(null);
   setFollow(null);
   ui.setWorld(state.world);
@@ -176,6 +185,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (k === 'c') { if (state.started) director.toggle(); e.preventDefault(); }
+  if (k === 'a') { chalPanel.toggle(); e.preventDefault(); }
   if (k === 'j') { chronPanel.toggle(); e.preventDefault(); }
   if (k === 'g') { guide.toggle(selectedSpeciesId()); e.preventDefault(); }
   if (e.key === 'Escape') {
@@ -251,6 +261,7 @@ function frame(now) {
 
   const events = drainEvents(world);
   chronicle.observe(events, world);
+  challenges.observe(events, world);
   if (events.length) {
     renderer.handleEvents(events);
     if (state.started) { audio.handleEvents(events, world); ui.handleEvents(events, world); }
@@ -269,16 +280,18 @@ function frame(now) {
   ui.update(world, {
     paused: state.paused, speed: state.speed, selectedId: state.selectedId, following: state.following,
     audioOn: audio.started && audio.enabled, cinema: director.enabled,
-    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled },
+    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled, challenges: chalPanel.visible },
     tool: state.tool, fps: state.fps,
   });
   if (tree.visible) tree.update(world);
   controls.update(world);
   guide.update(world);
   chronPanel.update(world);
+  chalPanel.update(world);
+  if (state.started) toaster.update();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, step, drainEvents };

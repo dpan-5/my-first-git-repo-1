@@ -9,8 +9,8 @@
 //   onToolChange(tool),                 // 'inspect' | 'feed'
 //   onSelectSpecies(id),
 //   onFollow(creatureId | null),
-//   onTogglePanel(name),                // name: 'tree' | 'controls' | 'chronicle' | 'guide' | 'cinema' (top-bar
-//                                       //   buttons; main binds T/E/J/G/C itself). 'tree' falls back to onToggleTree().
+//   onTogglePanel(name),                // name: 'tree' | 'controls' | 'chronicle' | 'guide' | 'challenges' | 'cinema' (top-bar
+//                                       //   buttons; main binds T/E/J/G/A/C itself). 'tree' falls back to onToggleTree().
 //   onSave(), onLoad(),                 // optional: top-bar + "Ocean" popover buttons (main binds Ctrl/Cmd+S / +O)
 //   onResume(),                         // optional: "Resume previous dive" on the start overlay (called INSTEAD of
 //                                       //   onStart); the button only appears after ui.setResumeInfo({...}).
@@ -19,7 +19,7 @@
 //   showStart: true,                    // optional: false skips the start overlay (onStart not called)
 // });
 // ui.update(world, { paused, speed, selectedId, following, audioOn, tool, fps,
-//                    panels? });        // optional panels: { tree, controls, chronicle, guide } booleans -> button highlight
+//                    panels? });        // optional panels: { tree, controls, chronicle, guide, challenges, cinema } booleans -> button highlight
 // ui.handleEvents(events, world);
 // ui.showInspector(creature | null);    // every frame; null after a live creature + same selectedId => "deceased"
 // ui.setWorld(world);
@@ -32,6 +32,7 @@ import { createPopulationChart } from './chart.js';
 import { createSpeciesList } from './species.js';
 import { createInspector } from './inspector.js';
 import { createFeed } from './feed.js';
+import { createSeasonDial } from './season.js';
 
 const SPEEDS = [0.5, 1, 2, 4, 8];
 const TICK_DT = 1 / 30; // mirrors sim TICK_DT (UI must not import sim)
@@ -73,6 +74,7 @@ export function createUI(opts = {}) {
   const statSp = stat('Species');
   const statFps = stat('FPS');
   statFps.node.classList.add('stat-fps');
+  const seasonDial = createSeasonDial({ onTap: (msg) => toast(msg) });
 
   const pauseBtn = el('button', { class: 'icon-btn primary', 'aria-label': 'Pause (Space)', title: 'Pause / play  ·  Space' });
 
@@ -97,13 +99,14 @@ export function createUI(opts = {}) {
     ['controls', 'Environment', 'Environment', 'E', 'sliders'],
     ['chronicle', 'Chronicle', 'Chronicle', 'J', 'book'],
     ['guide', 'Field Guide', 'Guide', 'G', 'guide'],
+    ['challenges', 'Challenges', 'Challenges', 'A', 'trophy'],
     ['cinema', 'Cinema mode', 'Cinema', 'C', 'film'],
   ];
   const panelBtns = {};
   const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
   for (const [name, title, short, key, ico] of PANEL_BTNS) {
     const b = el('button', { class: 'icon-btn panel-btn', 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
-      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Journal' : short}</span>` });
+      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Journal' : name === 'challenges' ? 'Goals' : short}</span>` });
     b.addEventListener('click', () => {
       if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
       else if (name === 'tree') call('onToggleTree');
@@ -136,7 +139,7 @@ export function createUI(opts = {}) {
   // help popover
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× → 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
-    ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'],
+    ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['A', 'Challenges'],
     ['C', 'Cinema mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
@@ -149,7 +152,7 @@ export function createUI(opts = {}) {
 
   const topbar = el('header', { class: 'topbar glass' },
     el('div', { class: 'brand' }, el('span', { class: 'brand-mark', 'aria-hidden': 'true' }), el('span', { class: 'brand-name' }, 'Lumen Deep')),
-    el('div', { class: 'stats' }, statTime.node, statPop.node, statSp.node, statFps.node),
+    el('div', { class: 'stats' }, statTime.node, statPop.node, statSp.node, seasonDial.node, statFps.node),
     el('div', { class: 'controls' },
       pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, saveBtn, loadBtn, resetWrap, helpWrap));
   root.append(topbar);
@@ -414,6 +417,7 @@ export function createUI(opts = {}) {
     if (world.species) for (const sp of world.species.values()) if (sp.extinctTick == null) alive++;
     setText(statSp.value, String(alive));
     setText(speciesCount, `${alive} alive`);
+    seasonDial.update(world);
     setText(statFps.value, state.fps ? String(Math.round(state.fps)) : '—');
     setClass(statFps.node, 'warn', state.fps && state.fps < 40);
     const h = world.history && world.history[world.history.length - 1];
@@ -547,6 +551,12 @@ export function createUI(opts = {}) {
             feed.push({ kind: 'power', hue: ev.hue ?? 0, parts: [String(label), ' unleashed', n] });
             break;
           }
+          case 'season': {
+            if (!ev.name) break;
+            feed.push({ kind: 'season', hue: ev.hue ?? 190, parts: [`The ${ev.name} begins`, SEASON_TAILS[ev.name] || ''] });
+            seasonDial.update(wd);
+            break;
+          }
           case 'bloom': blooms++; if (ev.hue != null) bloomHue = ev.hue; break;
           case 'death':
             if (ev.creatureId != null) inspector.noteDeath(ev.creatureId, ev.cause);
@@ -585,6 +595,13 @@ export function createUI(opts = {}) {
   renderStats();
   return ui;
 }
+
+const SEASON_TAILS = {
+  Bloom: ' — plankton thickens',
+  Waning: ' — the plankton thins',
+  Scarcity: ' — lean times in the deep',
+  Return: ' — the plankton returns',
+};
 
 const PLAY = icon('play');
 const PAUSE = icon('pause');

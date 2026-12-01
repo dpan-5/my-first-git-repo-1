@@ -3,7 +3,7 @@
 //   const ch = createChallenges({ storage });   // storage: optional { get(k), set(k, v) } (strings)
 //   ch.observe(events, world);   // every frame; heavy checks throttled by world.tick (~2 Hz at 1x)
 //   ch.notePower(name);          // from controls onPower
-//   ch.list();                   // [{ id, title, desc, hint, category, done, doneAtTick, progress, hidden }]
+//   ch.list();                   // [{ id, title, desc, hint, category, done, doneAtTick, progress, hidden, failed, failText }]
 //   ch.drainUnlocked();          // newly completed since last call -> [{ id, title, desc, category }]
 //   ch.resetRun();               // new world: per-run progress resets, lifetime discoveries stay
 //
@@ -56,6 +56,7 @@ export const DEFS = [
   { id: 'pacifist', category: 'challenge', title: 'Pacifist sea', desc: 'Reach generation 60 with no predator species alive.',
     check: (s) => s.pacifist },
   { id: 'hands-off', category: 'challenge', title: 'Hands off', desc: 'Let 10 tides pass without using a single god power.',
+    live: true, failed: (s) => s.powers > 0, failText: 'Broken — a god power was used this run.',
     check: (s) => (s.powers > 0 ? 0 : s.elapsed / (10 * TIDE)) },
   { id: 'survivor', category: 'challenge', title: 'Survivor', desc: 'A single species endures for 10 tides.',
     check: (s) => s.oldestSpecies / (10 * TIDE) },
@@ -203,13 +204,15 @@ export function createChallenges({ storage } = {}) {
     if (s.cata) {
       if (pop < s.cata.trough) s.cata.trough = pop;
       const span = s.cata.pre - s.cata.trough;
-      if (pop > s.cata.pre) s.rebirth = 1;
-      else if (span > 0) s.rebirth = Math.max(s.rebirth, Math.min(0.99, (pop - s.cata.trough) / span));
+      // Only a real cataclysm counts: the population must have fallen at least 15% first.
+      if (s.cata.trough > s.cata.pre * 0.85) { /* not (yet) a real fall */ }
+      else if (pop > s.cata.pre) s.rebirth = 1;
+      else s.rebirth = Math.max(s.rebirth, Math.min(0.99, (pop - s.cata.trough) / span));
     }
 
     for (const def of DEFS) {
       const p = clamp01(def.check(s, world));
-      if (p > (s.progress.get(def.id) || 0)) s.progress.set(def.id, p);
+      if (def.live || p > (s.progress.get(def.id) || 0)) s.progress.set(def.id, p);
       if (p >= 1) complete(def, world.tick);
     }
   }
@@ -260,9 +263,11 @@ export function createChallenges({ storage } = {}) {
         const life = d.category === 'discovery' ? lifetime.get(d.id) : null;
         const done = d.category === 'discovery' ? !!life : run.done.has(d.id);
         const doneAtTick = done ? (run.done.get(d.id) ?? life?.tick ?? null) : null;
+        const failed = !done && !!d.failed?.(run);
         return {
           id: d.id, title: d.title, desc: d.desc, hint: d.hint || null, category: d.category,
-          done, doneAtTick, progress: done ? 1 : (run.progress.get(d.id) || 0), hidden: !!d.hidden,
+          done, doneAtTick, progress: done ? 1 : failed ? 0 : (run.progress.get(d.id) || 0), hidden: !!d.hidden,
+          failed, failText: failed ? d.failText : null,
         };
       });
     },

@@ -89,6 +89,9 @@ test('hands off fails once a power is used; succeeds otherwise', () => {
   const bad = run(true);
   const it = bad.list().find((i) => i.id === 'hands-off');
   assert.equal(it.done, false);
+  assert.equal(it.failed, true);
+  assert.equal(it.progress, 0);
+  assert.equal(ok.list().find((i) => i.id === 'garden').failed, false);
 });
 
 test('synthetic conditions: apex, garden, monoculture, mass extinction, rebirth', () => {

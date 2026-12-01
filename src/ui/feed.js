@@ -10,7 +10,7 @@ export function createFeed() {
 
   /**
    * parts: array of strings or { em: 'Species name' } (rendered italic).
-   * kind: 'speciation' | 'extinction' | 'milestone' | 'bloom' | 'info'
+   * kind: 'speciation' | 'extinction' | 'milestone' | 'bloom' | 'season' | 'info'
    */
   function push({ kind = 'info', hue = 190, parts = [], iconName }) {
     const ico = el('span', { class: 'feed-ico' }, iconEl(iconName || ICONS[kind] || 'spark'));
@@ -31,4 +31,4 @@ export function createFeed() {
   return { node, push, clear() { node.replaceChildren(); } };
 }
 
-const ICONS = { speciation: 'split', extinction: 'dagger', milestone: 'spark', bloom: 'bloom', info: 'wave', power: 'bolt' };
+const ICONS = { speciation: 'split', extinction: 'dagger', milestone: 'spark', bloom: 'bloom', season: 'season', info: 'wave', power: 'bolt' };

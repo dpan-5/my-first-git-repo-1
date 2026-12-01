@@ -74,6 +74,8 @@ const CSS = `
 .ld-chal-row.ld-chal-done{background:linear-gradient(160deg,rgba(102,240,220,.09),rgba(130,222,255,.03) 60%);border-color:rgba(102,240,220,.26)}
 .ld-chal-row.ld-chal-done .ld-chal-bar i{background:linear-gradient(90deg,#2bb9a4,#6ff3df);box-shadow:0 0 8px rgba(102,240,220,.6)}
 .ld-chal-row.ld-chal-done .ld-chal-meta{color:#62cdbd}
+.ld-chal-meta.ld-chal-fail{color:#e48a9a;white-space:normal}
+.ld-chal-tile.ld-chal-failed{opacity:.72}
 .ld-chal-pct{float:right;margin-left:8px;font:10.5px/1.25 var(--mono,"JetBrains Mono",ui-monospace,monospace);color:#7fa2b6}
 .ld-chal-done .ld-chal-pct{color:#6ff3df}
 .ld-chal-foot{padding:10px 18px 12px;border-top:1px solid rgba(130,222,255,.08);font-size:11px;color:var(--ink-3,#64819a);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -89,6 +91,9 @@ const CSS = `
   .ld-chal-head::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:rgba(160,220,240,.25)}
   .ld-chal-body{padding:4px 14px 18px}
   .ld-chal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ld-chal-tile{gap:8px;padding:9px 9px 10px}
+  .ld-chal-grid .ld-chal-badge{width:26px;height:26px}
+  .ld-chal-meta{white-space:nowrap;letter-spacing:0}
   .ld-chal-foot kbd,.ld-chal-foot .ld-chal-keys{display:none}
 }
 @media (hover:none){.ld-chal-close{--ld-close:40px}}
@@ -226,18 +231,19 @@ export function createChallengesPanel(container, challenges, { onClose } = {}) {
   }, true);
 
   function itemSig(it) {
-    return `${it.done ? 1 : 0}|${Math.round(it.progress * 100)}|${it.doneAtTick}`;
+    return `${it.done ? 1 : it.failed ? 2 : 0}|${Math.round(it.progress * 100)}|${it.doneAtTick}`;
   }
 
   function fill(el, it) {
     const secret = it.hidden && !it.done;
-    el.className = `ld-chal-tile${it.category === 'challenge' ? ' ld-chal-row' : ''}${it.done ? ' ld-chal-done' : ''}${secret ? ' ld-chal-secret' : ''}`;
+    el.className = `ld-chal-tile${it.category === 'challenge' ? ' ld-chal-row' : ''}${it.done ? ' ld-chal-done' : ''}${secret ? ' ld-chal-secret' : ''}${it.failed ? ' ld-chal-failed' : ''}`;
     if (it.done && primed && !seenDone.has(it.id)) el.classList.add('ld-chal-fresh');
     const pct = Math.round(it.progress * 100);
-    const meta = it.done
+    const meta = it.failed ? `<div class="ld-chal-meta ld-chal-fail">${esc(it.failText || 'Failed this run.')}</div>`
+      : it.done
       ? `<div class="ld-chal-meta">${it.category === 'challenge' ? 'Completed' : 'Discovered'}${it.doneAtTick != null ? ` · Tide ${tideOf(it.doneAtTick)}` : ''}</div>`
       : `<div class="ld-chal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`;
-    const pctTag = it.category === 'challenge' ? `<span class="ld-chal-pct">${it.done ? '✓' : pct + '%'}</span>` : '';
+    const pctTag = it.category === 'challenge' ? `<span class="ld-chal-pct">${it.done ? '✓' : it.failed ? '—' : pct + '%'}</span>` : '';
     el.innerHTML = `<div class="ld-chal-badge">${badgeSvg(secret ? 'secret' : it.id)}</div>
       <div class="ld-chal-txt">${pctTag}<div class="ld-chal-name">${secret ? '???' : esc(it.title)}</div>
       <div class="ld-chal-desc">${esc(secret ? (it.hint || 'Undiscovered.') : it.desc)}</div>${meta}</div>`;

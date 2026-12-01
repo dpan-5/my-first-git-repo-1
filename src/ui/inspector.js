@@ -12,6 +12,9 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
   const closeBtn = el('button', { class: 'icon-btn ld-close insp-close', 'aria-label': 'Deselect (Esc)', title: 'Deselect (Esc)', html: icon('close') });
   const idLine = el('div', { class: 'insp-sub mono' });
   const status = el('div', { class: 'insp-status' });
+  const habitatIco = el('span', { class: 'insp-habitat-ico' });
+  const habitatText = el('span');
+  const habitat = el('div', { class: 'insp-habitat hidden' }, habitatIco, habitatText);
 
   const energyFill = el('div', { class: 'bar-fill' });
   const energyVal = el('span', { class: 'mono' });
@@ -40,6 +43,7 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
       el('div', { class: 'insp-titles' }, spName, idLine),
       closeBtn),
     status,
+    habitat,
     el('div', { class: 'meter' },
       el('div', { class: 'meter-row' }, el('span', { class: 'meter-k' }, 'Energy'), energyVal),
       el('div', { class: 'bar bar-energy' }, energyFill)),
@@ -109,6 +113,8 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
     setText(status, dead ? `† Deceased${deathCause ? ` — ${deathCause}` : ''}` : '');
     setClass(status, 'show', dead);
 
+    renderHabitat(world, c, dead);
+
     const e = c.maxEnergy ? Math.max(0, Math.min(1, c.energy / c.maxEnergy)) : 0;
     setStyle(energyFill, 'width', `${(dead ? 0 : e * 100).toFixed(1)}%`);
     setClass(energyFill, 'low', e < 0.25);
@@ -131,6 +137,18 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
 
     computeRef(world);
     drawRadar(radar, { values: vec(c), ref: refMean, labels: AXES, hue, dim: dead });
+  }
+
+  let habitatKind = '';
+  function renderHabitat(world, c, dead) {
+    const kind = dead ? '' : habitatOf(world, c);
+    setClass(habitat, 'hidden', !kind);
+    if (kind === habitatKind) return;
+    habitatKind = kind;
+    if (!kind) return;
+    habitat.dataset.kind = kind;
+    habitatIco.replaceChildren(iconEl(kind));
+    setText(habitatText, kind === 'vent' ? 'Basking at a vent' : 'Sheltering by a reef');
   }
 
   return {
@@ -162,4 +180,22 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
     noteDeath(id, cause) { if (current && current.id === id) { deathCause = cause || null; deadId = id; } },
     render,
   };
+}
+
+const VENT_NEAR = 80;   // heat radius around a vent mouth (SPEC: world.vents)
+const REEF_PAD = 30;    // "near a rock" = within rock.r + 30 (SPEC: world.rocks)
+
+/** 'vent' | 'reef' | '' — where the creature is loitering (vent wins when both). */
+export function habitatOf(world, c) {
+  if (!world || !c) return '';
+  const vents = world.vents, rocks = world.rocks;
+  if (vents) for (const v of vents) {
+    const dx = v.x - c.x, dy = v.y - c.y;
+    if (dx * dx + dy * dy < VENT_NEAR * VENT_NEAR) return 'vent';
+  }
+  if (rocks) for (const o of rocks) {
+    const dx = o.x - c.x, dy = o.y - c.y, rr = o.r + REEF_PAD;
+    if (dx * dx + dy * dy < rr * rr) return 'reef';
+  }
+  return '';
 }

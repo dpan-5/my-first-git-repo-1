@@ -190,6 +190,13 @@ export function createControls(container, { getWorld, onPower } = {}) {
             <span class="ld-ctl-hint" style="display:block">Newcomers arrive if life dies out.</span></span>
           <span class="ld-ctl-val"></span>
         </label>
+        <label class="ld-ctl-toggle ld-ctl-row">
+          <input type="checkbox" data-key="seasons">
+          <span class="ld-ctl-switch"></span>
+          <span class="ld-ctl-tlab"><span class="ld-ctl-name">Seasons</span>
+            <span class="ld-ctl-hint" style="display:block">Plankton waxes and wanes over a slow cycle.</span></span>
+          <span class="ld-ctl-val"></span>
+        </label>
       </div>
       <button type="button" class="ld-ctl-btn ld-ctl-restore">${ICONS.reset}Restore defaults</button>
       <div class="ld-ctl-sec">God powers</div>
@@ -206,6 +213,8 @@ export function createControls(container, { getWorld, onPower } = {}) {
   const status = $('.ld-ctl-status');
   const immig = $('input[data-key=immigration]');
   const immigVal = immig.closest('label').querySelector('.ld-ctl-val');
+  const seasonsIn = $('input[data-key=seasons]');
+  const seasonsVal = seasonsIn.closest('label').querySelector('.ld-ctl-val');
   const rows = SLIDERS.map((s) => {
     const row = root.querySelector(`.ld-ctl-row[data-key=${s.key}]`);
     return { ...s, row, input: row.querySelector('input'), val: row.querySelector('.ld-ctl-val') };
@@ -249,6 +258,10 @@ export function createControls(container, { getWorld, onPower } = {}) {
     immig.checked = !!P.immigration;
     immigVal.textContent = P.immigration ? 'on' : 'off';
     immigVal.classList.toggle('ld-ctl-off', !P.immigration);
+    const seasonsOn = P.seasons !== false;   // missing on old saves => on (the sim's default)
+    seasonsIn.checked = seasonsOn;
+    seasonsVal.textContent = seasonsOn ? 'on' : 'off';
+    seasonsVal.classList.toggle('ld-ctl-off', !seasonsOn);
     const m = ice ? 'custom' : matchPreset(P);
     if (select.value !== m) select.value = m;
   }
@@ -274,6 +287,14 @@ export function createControls(container, { getWorld, onPower } = {}) {
     sync(true);
   });
 
+  seasonsIn.addEventListener('change', () => {
+    const w = world();
+    if (!w) return;
+    w.params.seasons = seasonsIn.checked;
+    sync(true);
+    flashStatus(seasonsIn.checked ? '<b>Seasons</b> resume their slow turning' : '<b>Seasons</b> paused — plankton holds steady');
+  });
+
   function applyParams(next, label) {
     const w = world();
     if (!w) return;
@@ -286,12 +307,15 @@ export function createControls(container, { getWorld, onPower } = {}) {
   select.addEventListener('change', () => {
     const p = PRESETS.find((x) => x.id === select.value);
     if (!p) return;
-    applyParams({ ...DEFAULT_PARAMS, ...p.params }, `Preset: <b>${p.name}</b>`);
+    // Presets describe conditions only: the Seasons toggle is left as the user set it.
+    const w = world();
+    const seasons = w ? w.params.seasons !== false : DEFAULT_PARAMS.seasons !== false;
+    applyParams({ ...DEFAULT_PARAMS, ...p.params, seasons }, `Preset: <b>${p.name}</b>`);
     onPower?.('preset', { preset: p.id, name: p.name, count: 0 });
   });
 
   $('.ld-ctl-restore').addEventListener('click', () => {
-    applyParams({ ...DEFAULT_PARAMS }, 'Environment restored to <b>defaults</b>');
+    applyParams({ ...DEFAULT_PARAMS, seasons: true }, 'Environment restored to <b>defaults</b>');
     onPower?.('restore', { count: 0 });
   });
 

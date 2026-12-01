@@ -340,18 +340,32 @@ function foundSpecies(world, genome, parentSpecies) {
 }
 
 // ---------------------------------------------------------------- spatial grid
-// Flat counting-sort grid: items of cell k live in items[start[k] .. start[k+1]-1], in the same
+// Flat counting-sort grid: items of cell k live in slots start[k] .. start[k+1]-1, in the same
 // (insertion) order the old per-cell bucket arrays had, so neighbourhood scans visit candidates in
 // exactly the same order (ties and rng draws stay deterministic). Cells of one grid row are
-// contiguous, so a query scans one index range per row. Rebuilt once per tick, no allocation.
+// contiguous, so a query scans one slot range per row. Positions and flags are mirrored into
+// typed arrays (structure-of-arrays) so the distance tests scan contiguous memory and only touch
+// the entity object for real candidates. step() keeps the mirrors in sync (creature moves, kills,
+// deaths, food eaten). Rebuilt once per tick without allocation.
+//   food flags:     bit0 = eaten, bit1 = carcass
+//   creature flags: bit0 = alive
 function makeLayer(n) {
-  return { start: new Int32Array(n + 1), cursor: new Int32Array(n + 1), cell: new Int32Array(256), items: [] };
+  return {
+    start: new Int32Array(n + 1), cursor: new Int32Array(n + 1), items: [],
+    cell: new Int32Array(0), slot: new Int32Array(0),
+    xs: new Float64Array(0), ys: new Float64Array(0), flag: new Uint8Array(0),
+  };
 }
 
-function fillLayer(layer, list, cols, rows, n) {
+function fillLayer(layer, list, cols, rows, n, isFood) {
   const len = list.length;
-  if (layer.cell.length < len) layer.cell = new Int32Array(Math.max(len, layer.cell.length * 2));
-  const cell = layer.cell, start = layer.start, cursor = layer.cursor, items = layer.items;
+  if (layer.cell.length < len) {
+    const cap = Math.max(256, len, layer.cell.length * 2);
+    layer.cell = new Int32Array(cap); layer.slot = new Int32Array(cap);
+    layer.xs = new Float64Array(cap); layer.ys = new Float64Array(cap); layer.flag = new Uint8Array(cap);
+  }
+  const cell = layer.cell, slot = layer.slot, start = layer.start, cursor = layer.cursor, items = layer.items;
+  const xs = layer.xs, ys = layer.ys, flag = layer.flag;
   start.fill(0);
   const rmax = rows - 1, cmax = cols - 1;
   for (let i = 0; i < len; i++) {
@@ -365,7 +379,14 @@ function fillLayer(layer, list, cols, rows, n) {
   }
   for (let k = 0; k < n; k++) { start[k + 1] += start[k]; cursor[k] = start[k]; }
   items.length = len;
-  for (let i = 0; i < len; i++) items[cursor[cell[i]]++] = list[i];
+  for (let i = 0; i < len; i++) {
+    const e = list[i];
+    const j = cursor[cell[i]]++;
+    slot[i] = j;
+    items[j] = e;
+    xs[j] = e.x; ys[j] = e.y;
+    flag[j] = isFood ? (e._eaten ? 1 : 0) | (e.kind === 'carcass' ? 2 : 0) : (e._alive ? 1 : 0);
+  }
 }
 
 function buildGrid(world) {
@@ -375,8 +396,8 @@ function buildGrid(world) {
     const n = cols * rows;
     g = world._grid = { cols, rows, n, cl: makeLayer(n), fl: makeLayer(n), births: [] };
   }
-  fillLayer(g.cl, world.creatures, cols, rows, g.n);
-  fillLayer(g.fl, world.food, cols, rows, g.n);
+  fillLayer(g.cl, world.creatures, cols, rows, g.n, false);
+  fillLayer(g.fl, world.food, cols, rows, g.n, true);
   return g;
 }
 
@@ -414,67 +435,95 @@ export function step(world) {
   }
 
   const g = buildGrid(world);
-  const births = [];
+  const births = g.births;
+  births.length = 0;
   const W = world.width, H = world.height;
-  const crowded = world.creatures.length > SOFT_CAP;
+  const list = world.creatures;
+  const crowded = list.length > SOFT_CAP;
+  const cols = g.cols, cmax = g.cols - 1, rmax = g.rows - 1;
+  const cStart = g.cl.start, cItems = g.cl.items, fStart = g.fl.start, fItems = g.fl.items;
+  const cX = g.cl.xs, cY = g.cl.ys, cFlag = g.cl.flag, cSlot = g.cl.slot;
+  const fX = g.fl.xs, fY = g.fl.ys, fFlag = g.fl.flag;
+  const nRocks = rocks.length, nVents = vents.length;
+  const VH2 = VENT_HEAT_RADIUS * VENT_HEAT_RADIUS;
 
-  for (const c of world.creatures) {
+  // Neighbourhood scans below are inlined (no closures): for each grid row overlapping the query
+  // box, scan the contiguous item range [start[row+x0], start[row+x1+1]). Visiting order and every
+  // check are identical to the previous forNear(fn) version.
+  for (let ci = 0, nC = list.length; ci < nC; ci++) {
+    const c = list[ci];
     if (!c._alive) continue;
     c.age++;
     const ca = Math.cos(c.angle), sa = Math.sin(c.angle);
+    const px = c.x, py = c.y, sense = c.sense;
+    const cs = cSlot[ci];                                       // this creature's grid slot
 
     // --- senses
+    const sr2 = sense * sense;
+    const diet = c.diet;
+    const vPl = 1 - diet * 0.95, vCa = 0.25 + diet * 0.75;   // food value: plankton/vent, carcass
+    const plOk = !(vPl < 0.15), caOk = !(vCa < 0.15);
+    let x0 = ((px - sense) / CELL) | 0, x1 = ((px + sense) / CELL) | 0;
+    let y0 = ((py - sense) / CELL) | 0, y1 = ((py + sense) / CELL) | 0;
+    x0 = x0 < 0 ? 0 : x0 > cmax ? cmax : x0; x1 = x1 < 0 ? 0 : x1 > cmax ? cmax : x1;
+    y0 = y0 < 0 ? 0 : y0 > rmax ? rmax : y0; y1 = y1 < 0 ? 0 : y1 > rmax ? rmax : y1;
     let bestF = null, bestFS = 0;
-    const sr2 = c.sense * c.sense;
-    forNear(g, g.f, c.x, c.y, c.sense, (f) => {
-      if (f._eaten) return;
-      const dx = f.x - c.x, dy = f.y - c.y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > sr2) return;
-      const v = foodValue(c, f);
-      if (v < 0.15) return;
-      const score = v / (d2 + 400);
-      if (score > bestFS) { bestFS = score; bestF = f; }
-    });
     let bestO = null, bestOD = sr2;
-    forNear(g, g.c, c.x, c.y, c.sense, (o) => {
-      if (o === c || !o._alive) return;
-      const dx = o.x - c.x, dy = o.y - c.y;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestOD) { bestOD = d2; bestO = o; }
-    });
+    for (let gy = y0; gy <= y1; gy++) {
+      const row = gy * cols;
+      for (let j = fStart[row + x0], e = fStart[row + x1 + 1]; j < e; j++) {
+        const fl = fFlag[j];
+        if (fl & 1) continue;                                   // eaten
+        const dx = fX[j] - px, dy = fY[j] - py;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > sr2) continue;
+        let v;
+        if (!(fl & 2)) { if (!plOk) continue; v = vPl; } else { if (!caOk) continue; v = vCa; }
+        const score = v / (d2 + 400);
+        if (score > bestFS) { bestFS = score; bestF = fItems[j]; }
+      }
+    }
+    for (let gy = y0; gy <= y1; gy++) {
+      const row = gy * cols;
+      for (let j = cStart[row + x0], e = cStart[row + x1 + 1]; j < e; j++) {
+        if (j === cs || !(cFlag[j] & 1)) continue;             // self / dead
+        const dx = cX[j] - px, dy = cY[j] - py;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < bestOD) { bestOD = d2; bestO = cItems[j]; }
+      }
+    }
 
     inp.fill(0);
     if (bestF) {
-      const dx = bestF.x - c.x, dy = bestF.y - c.y, d = Math.sqrt(dx * dx + dy * dy) + 1e-6;
+      const dx = bestF.x - px, dy = bestF.y - py, d = Math.sqrt(dx * dx + dy * dy) + 1e-6;
       inp[IN.FOOD_X] = (dx * ca + dy * sa) / d;
       inp[IN.FOOD_Y] = (-dx * sa + dy * ca) / d;
-      inp[IN.FOOD_NEAR] = 1 - d / c.sense;
+      inp[IN.FOOD_NEAR] = 1 - d / sense;
     }
     if (bestO) {
-      const dx = bestO.x - c.x, dy = bestO.y - c.y, d = Math.sqrt(dx * dx + dy * dy) + 1e-6;
+      const dx = bestO.x - px, dy = bestO.y - py, d = Math.sqrt(dx * dx + dy * dy) + 1e-6;
       inp[IN.OTH_X] = (dx * ca + dy * sa) / d;
       inp[IN.OTH_Y] = (-dx * sa + dy * ca) / d;
-      inp[IN.OTH_NEAR] = 1 - d / c.sense;
+      inp[IN.OTH_NEAR] = 1 - d / sense;
       inp[IN.OTH_SIZE] = clamp((bestO.radius - c.radius) / 8, -1, 1);
       inp[IN.OTH_DIET] = bestO.diet * 2 - 1;
       inp[IN.OTH_KIN] = bestO.speciesId === c.speciesId ? 1 : -1;
     }
     inp[IN.ENERGY] = c.energy / c.maxEnergy * 2 - 1;
     // Wall: steer toward centre when heading toward a nearby wall.
-    const lx = c.x + ca * 140, ly = c.y + sa * 140;
+    const lx = px + ca * 140, ly = py + sa * 140;
     if (lx < 0 || lx > W || ly < 0 || ly > H) {
-      const tx = W / 2 - c.x, ty = H / 2 - c.y, td = Math.hypot(tx, ty) + 1e-6;
+      const tx = W / 2 - px, ty = H / 2 - py, td = Math.hypot(tx, ty) + 1e-6;
       const side = (-tx * sa + ty * ca) / td;
       inp[IN.WALL] = side >= 0 ? Math.max(side, 0.6) : Math.min(side, -0.6);
-    } else if (rocks.length) {
+    } else if (nRocks) {
       // Rocks ahead (same look-ahead, plus a nearer probe): steer away from the rock centre.
-      for (let i = 0; i < rocks.length; i++) {
+      const mx = px + ca * 70, my = py + sa * 70;
+      for (let i = 0; i < nRocks; i++) {
         const o = rocks[i];
-        const mx = c.x + ca * 70, my = c.y + sa * 70;
         const rr = o.r + c.radius;
         if ((lx - o.x) ** 2 + (ly - o.y) ** 2 > rr * rr && (mx - o.x) ** 2 + (my - o.y) ** 2 > rr * rr) continue;
-        const tx = c.x - o.x, ty = c.y - o.y, td = Math.hypot(tx, ty) + 1e-6;
+        const tx = px - o.x, ty = py - o.y, td = Math.hypot(tx, ty) + 1e-6;
         const side = (-tx * sa + ty * ca) / td;
         inp[IN.WALL] = side >= 0 ? Math.max(side, 0.6) : Math.min(side, -0.6);
         break;
@@ -501,15 +550,17 @@ export function step(world) {
     else if (c.x > W - c.radius) { c.x = W - c.radius; c.vx = -Math.abs(c.vx); }
     if (c.y < c.radius) { c.y = c.radius; c.vy = Math.abs(c.vy); }
     else if (c.y > H - c.radius) { c.y = H - c.radius; c.vy = -Math.abs(c.vy); }
-    if (rocks.length) pushOutOfRocks(world, c);
+    if (nRocks) pushOutOfRocks(world, c);
+    const nx = c.x, ny = c.y;
+    cX[cs] = nx; cY[cs] = ny;
 
     // --- metabolism
     const t = c.genome.traits;
     let heat = 1;
-    for (let i = 0; i < vents.length; i++) {
+    for (let i = 0; i < nVents; i++) {
       const v = vents[i];
-      const dx = c.x - v.x, dy = c.y - v.y, d2 = dx * dx + dy * dy;
-      if (d2 < VENT_HEAT_RADIUS * VENT_HEAT_RADIUS) heat += VENT_HEAT * (1 - Math.sqrt(d2) / VENT_HEAT_RADIUS);
+      const dx = nx - v.x, dy = ny - v.y, d2 = dx * dx + dy * dy;
+      if (d2 < VH2) heat += VENT_HEAT * (1 - Math.sqrt(d2) / VENT_HEAT_RADIUS);
     }
     const cost = (0.9 * t.size * t.size + 2.2 * t.speed * t.speed * thrust * thrust * t.size + 0.5 * t.sense * t.sense + 0.25 * t.glow) * TICK_DT * P.metabolism * heat;
     c.energy -= cost;
@@ -517,41 +568,66 @@ export function step(world) {
     if (c._cool > 0) c._cool--;
     if (c._attackCool > 0) c._attackCool--;
 
-    // --- eat food in reach
+    // --- eat food in reach (stops scanning once full: later items would all be skipped)
     const reach = c.radius + 4;
-    forNear(g, g.f, c.x, c.y, reach + 2, (f) => {
-      if (f._eaten || c.energy >= c.maxEnergy) return;
-      const dx = f.x - c.x, dy = f.y - c.y;
-      if (dx * dx + dy * dy > reach * reach) return;
-      const v = foodValue(c, f);
-      if (v < 0.15) return;
-      f._eaten = true;
-      c.energy = Math.min(c.maxEnergy, c.energy + f.energy * v);
-      c.pulse = Math.max(c.pulse, 0.5);
-      if (f.kind === 'carcass' || rng.next() < 0.04) {
-        world.events.push({ type: 'eat', x: f.x, y: f.y, hue: c.hue, creatureId: c.id, speciesId: c.speciesId });
+    if (!(c.energy >= c.maxEnergy)) {
+      const reach2 = reach * reach, rq = reach + 2;
+      let ex0 = ((nx - rq) / CELL) | 0, ex1 = ((nx + rq) / CELL) | 0;
+      let ey0 = ((ny - rq) / CELL) | 0, ey1 = ((ny + rq) / CELL) | 0;
+      ex0 = ex0 < 0 ? 0 : ex0 > cmax ? cmax : ex0; ex1 = ex1 < 0 ? 0 : ex1 > cmax ? cmax : ex1;
+      ey0 = ey0 < 0 ? 0 : ey0 > rmax ? rmax : ey0; ey1 = ey1 < 0 ? 0 : ey1 > rmax ? rmax : ey1;
+      eat: for (let gy = ey0; gy <= ey1; gy++) {
+        const row = gy * cols;
+        for (let j = fStart[row + ex0], e = fStart[row + ex1 + 1]; j < e; j++) {
+          const fl = fFlag[j];
+          if (fl & 1) continue;
+          if (c.energy >= c.maxEnergy) break eat;
+          const dx = fX[j] - nx, dy = fY[j] - ny;
+          if (dx * dx + dy * dy > reach2) continue;
+          let v;
+          if (!(fl & 2)) { if (!plOk) continue; v = vPl; } else { if (!caOk) continue; v = vCa; }
+          const f = fItems[j];
+          f._eaten = true;
+          fFlag[j] = fl | 1;
+          c.energy = Math.min(c.maxEnergy, c.energy + f.energy * v);
+          c.pulse = Math.max(c.pulse, 0.5);
+          if (f.kind === 'carcass' || rng.next() < 0.04) {
+            world.events.push({ type: 'eat', x: f.x, y: f.y, hue: c.hue, creatureId: c.id, speciesId: c.speciesId });
+          }
+        }
       }
-    });
+    }
 
-    // --- predation
-    if (c.diet > 0.4 && c._attackCool === 0) {
+    // --- predation (stops scanning after the first attack: the cooldown blocks the rest)
+    if (diet > 0.4 && c._attackCool === 0) {
       const hungry = c.energy < c.maxEnergy * 0.3;
-      forNear(g, g.c, c.x, c.y, c.radius + 16, (o) => {
-        if (o === c || !o._alive || !c._alive) return;
-        if (o.speciesId === c.speciesId && !hungry) return;
-        if (c.radius * (0.65 + c.diet * 0.6) < o.radius) return;
-        const dx = o.x - c.x, dy = o.y - c.y, rr = c.radius + o.radius + 2;
-        if (dx * dx + dy * dy > rr * rr) return;
-        if (c._attackCool > 0) return;
-        c._attackCool = 12;
-        if (rng.next() > (0.18 + 0.5 * c.diet - 0.2 * o.genome.traits.speed) * P.predation) return;
-        o._alive = false;
-        o._cause = 'predation';
-        c.energy = Math.min(c.maxEnergy, c.energy + (o.energy * 0.7 + o.maxEnergy * 0.3) * (0.3 + 0.7 * c.diet));
-        c.kills++;
-        c.pulse = 1;
-        world.events.push({ type: 'kill', x: o.x, y: o.y, hue: o.hue, creatureId: c.id, speciesId: c.speciesId, victimId: o.id });
-      });
+      const rq = c.radius + 16;
+      const reachR = c.radius * (0.65 + diet * 0.6);
+      let ex0 = ((nx - rq) / CELL) | 0, ex1 = ((nx + rq) / CELL) | 0;
+      let ey0 = ((ny - rq) / CELL) | 0, ey1 = ((ny + rq) / CELL) | 0;
+      ex0 = ex0 < 0 ? 0 : ex0 > cmax ? cmax : ex0; ex1 = ex1 < 0 ? 0 : ex1 > cmax ? cmax : ex1;
+      ey0 = ey0 < 0 ? 0 : ey0 > rmax ? rmax : ey0; ey1 = ey1 < 0 ? 0 : ey1 > rmax ? rmax : ey1;
+      hunt: for (let gy = ey0; gy <= ey1; gy++) {
+        const row = gy * cols;
+        for (let j = cStart[row + ex0], e = cStart[row + ex1 + 1]; j < e; j++) {
+          if (j === cs || !(cFlag[j] & 1)) continue;
+          const o = cItems[j];
+          if (o.speciesId === c.speciesId && !hungry) continue;
+          if (reachR < o.radius) continue;
+          const dx = cX[j] - nx, dy = cY[j] - ny, rr = c.radius + o.radius + 2;
+          if (dx * dx + dy * dy > rr * rr) continue;
+          c._attackCool = 12;
+          if (rng.next() > (0.18 + 0.5 * diet - 0.2 * o.genome.traits.speed) * P.predation) break hunt;
+          o._alive = false;
+          cFlag[j] = 0;
+          o._cause = 'predation';
+          c.energy = Math.min(c.maxEnergy, c.energy + (o.energy * 0.7 + o.maxEnergy * 0.3) * (0.3 + 0.7 * diet));
+          c.kills++;
+          c.pulse = 1;
+          world.events.push({ type: 'kill', x: o.x, y: o.y, hue: o.hue, creatureId: c.id, speciesId: c.speciesId, victimId: o.id });
+          break hunt;
+        }
+      }
     }
 
     // --- reproduction
@@ -560,12 +636,13 @@ export function step(world) {
     }
 
     // --- death
-    if (c.energy <= 0) { c._alive = false; c._cause = 'starvation'; }
-    else if (c.age > c.maxAge && rng.next() < 0.01) { c._alive = false; c._cause = 'age'; }
+    if (c.energy <= 0) { c._alive = false; c._cause = 'starvation'; cFlag[cs] = 0; }
+    else if (c.age > c.maxAge && rng.next() < 0.01) { c._alive = false; c._cause = 'age'; cFlag[cs] = 0; }
   }
 
   // Births
-  for (const p of births) {
+  for (let bi = 0; bi < births.length; bi++) {
+    const p = births[bi];
     if (!p._alive) continue;
     const genome = P.mutation > 0 ? mutate(rng, p.genome, P.mutation) : p.genome;
     const childMax = deriveStats(genome).maxEnergy;
@@ -593,12 +670,14 @@ export function step(world) {
       world.events.push({ type: 'speciation', x: child.x, y: child.y, hue: sp.hue, creatureId: child.id, speciesId: spId, name: sp.name, parentName: parentSp.name });
     }
   }
+  births.length = 0;
 
-  // Deaths & cleanup
-  let anyDead = false;
-  for (const c of world.creatures) {
-    if (c._alive) continue;
-    anyDead = true;
+  // Deaths & cleanup (in-place compaction, same order as before)
+  const all = world.creatures;
+  let live = 0;
+  for (let i = 0, n = all.length; i < n; i++) {
+    const c = all[i];
+    if (c._alive) { all[live++] = c; continue; }
     world.totals.deaths++;
     if (c._cause !== 'predation') addCarcass(world, c);
     world.events.push({ type: 'death', x: c.x, y: c.y, hue: c.hue, creatureId: c.id, speciesId: c.speciesId, cause: c._cause });
@@ -612,14 +691,17 @@ export function step(world) {
       }
     }
   }
-  if (anyDead) world.creatures = world.creatures.filter((c) => c._alive);
+  all.length = live;
 
-  let anyEaten = false;
-  for (const f of world.food) {
-    if (f._decay !== undefined && --f._decay <= 0) f._eaten = true; // carcasses & vent food dissolve
-    if (f._eaten) anyEaten = true;
+  // Carcasses & vent food dissolve; drop eaten food (in-place compaction).
+  const food = world.food;
+  let keep = 0;
+  for (let i = 0, n = food.length; i < n; i++) {
+    const f = food[i];
+    if (f._decay !== undefined && --f._decay <= 0) f._eaten = true;
+    if (!f._eaten) food[keep++] = f;
   }
-  if (anyEaten) world.food = world.food.filter((f) => !f._eaten);
+  food.length = keep;
 
   // Immigration keeps the world from dying out completely.
   if (P.immigration && world.creatures.length < MIN_POPULATION && world.tick % 45 === 0) {
