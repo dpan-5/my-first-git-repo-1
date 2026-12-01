@@ -81,6 +81,106 @@ function hsl(h, s, l) {
   return v;
 }
 
+// ---------------------------------------------------------------- lens palettes
+// Scientific lenses recolour creatures by a scalar mapped onto a perceptually-uniform palette.
+// Each palette is a 32-stop LUT; every stop caches its glow sprite (+ tight variants), and the
+// handful of body colour strings drawBody needs, so a lens costs one array lookup per creature —
+// the same per-bucket caching the default hue path uses.
+const LENS_STOPS = 32;
+// Anchors are evenly spaced; [lo, hi] crops the dark end so low values still read on the abyss.
+const PALETTES = {
+  // diverging: grazer teal -> muted slate -> predator crimson
+  diet: { lo: 0, hi: 1, a: ['#19e0c8', '#25b8bf', '#3f8fae', '#69789a', '#8a6a92', '#b04e7a', '#dc355d', '#ff2346'] },
+  viridis: { lo: 0.14, hi: 1, a: ['#440154', '#482878', '#3e4989', '#31688e', '#26828e', '#1f9e89', '#35b779', '#6ece58', '#b5de2b', '#fde725'] },
+  magma: { lo: 0.22, hi: 1, a: ['#000004', '#180f3d', '#440f76', '#721f81', '#9e2f7f', '#cd4071', '#f1605d', '#fd9668', '#feca8d', '#fcfdbf'] },
+  plasma: { lo: 0.06, hi: 0.98, a: ['#0d0887', '#46039f', '#7201a8', '#9c179e', '#bd3786', '#d8576b', '#ed7953', '#fb9f3a', '#fdca26', '#f0f921'] },
+  inferno: { lo: 0.22, hi: 0.97, a: ['#000004', '#1b0c41', '#4a0c6b', '#781c6d', '#a52c60', '#cf4446', '#ed6925', '#fb9b06', '#f7d13d', '#fcffa4'] },
+  mako: { lo: 0.22, hi: 1, a: ['#0b0405', '#2b1c35', '#3e356b', '#3e5a99', '#3487a6', '#38aaac', '#60ceac', '#def5e5'] },
+  // 'deep': indigo -> cobalt -> cyan -> lime (monotone lightness ramp, vivid on the abyss)
+  deep: { lo: 0, hi: 1, a: ['#3b2a8c', '#2f55c0', '#1f8dcc', '#22bdbf', '#5fdb98', '#b9f07a', '#f4ffa8'] },
+};
+const hexRgb = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const mixRgb = (c, t, w) => `rgb(${Math.round(lerp(c[0], t, w))},${Math.round(lerp(c[1], t, w))},${Math.round(lerp(c[2], t, w))})`;
+function samplePalette(def, t) {
+  const a = def.a, u = clamp(lerp(def.lo, def.hi, t), 0, 1) * (a.length - 1);
+  const i = Math.min(a.length - 2, Math.floor(u)), f = u - i;
+  const p = hexRgb(a[i]), q = hexRgb(a[i + 1]);
+  return [lerp(p[0], q[0], f), lerp(p[1], q[1], f), lerp(p[2], q[2], f)];
+}
+
+// Glow sprite in an explicit rgb colour; same radial profile as makeGlow(..., coreWhite=true).
+function makeGlowRgb(c, extent = 1) {
+  const cv = makeCanvas(SPRITE, SPRITE);
+  const g = cv.getContext('2d');
+  const m = SPRITE / 2;
+  const grd = g.createRadialGradient(m, m, 0, m, m, m);
+  const e = 1 / extent;
+  const rgba = (k, w, a) => `rgba(${Math.round(lerp(c[0] * k, 255, w))},${Math.round(lerp(c[1] * k, 255, w))},${Math.round(lerp(c[2] * k, 255, w))},${a})`;
+  grd.addColorStop(0, rgba(1, 0.6, 1));
+  grd.addColorStop(0.12 * e, rgba(1, 0.08, 0.72));
+  grd.addColorStop(0.35 * e, rgba(0.85, 0, 0.24));
+  if (extent >= 1) grd.addColorStop(0.65, rgba(0.65, 0, 0.065));
+  else {
+    const a = 0.35 * e;
+    grd.addColorStop(a + (1 - a) * 0.45, rgba(0.65, 0, 0.065));
+    grd.addColorStop(a + (1 - a) * 0.78, rgba(0.6, 0, 0.016));
+  }
+  grd.addColorStop(1, rgba(0.55, 0, 0));
+  g.fillStyle = grd;
+  g.fillRect(0, 0, SPRITE, SPRITE);
+  return cv;
+}
+
+const paletteCache = new Map();
+function getPalette(name) {
+  let p = paletteCache.get(name);
+  if (p) return p;
+  const def = PALETTES[name];
+  const stops = [], glow = [], rgb = [];
+  for (let i = 0; i < LENS_STOPS; i++) {
+    const c = samplePalette(def, i / (LENS_STOPS - 1));
+    rgb.push(c);
+    const img = makeGlowRgb(c);
+    glow.push(img);
+    stops.push({
+      i, img,
+      fill: mixRgb([c[0] * 0.2, c[1] * 0.2, c[2] * 0.2], 0, 0),       // predator body fill (dark)
+      fill2: mixRgb([c[0] * 0.34, c[1] * 0.34, c[2] * 0.34], 0, 0),   // grazer bell fill
+      stroke: mixRgb(c, 255, 0.12),
+      accent: mixRgb(c, 255, 0.32),
+      bright: mixRgb(c, 255, 0.55),
+    });
+  }
+  const css = `linear-gradient(90deg, ${rgb.filter((_, i) => i % 4 === 0 || i === LENS_STOPS - 1)
+    .map((c) => `rgb(${c.map(Math.round).join(',')})`).join(', ')})`;
+  p = { name, stops, glow, rgb, css, tight: new Map() };
+  paletteCache.set(name, p);
+  return p;
+}
+function paletteTight(p, extent) {
+  let arr = p.tight.get(extent);
+  if (!arr) { arr = p.rgb.map((c) => makeGlowRgb(c, extent)); p.tight.set(extent, arr); }
+  return arr;
+}
+
+// Lens catalogue. kind: 'scalar' (palette by value), 'kin' (dim all but the selected species),
+// 'field' (overlay under creatures; creatures keep their species hue), 'none' (default look).
+// range: 'fixed' uses [min, max]; 'robust' uses the population's 3rd..97th percentile; 'full' = min..max.
+const LENS_DEFS = {
+  species:    { kind: 'none', label: 'Species' },
+  diet:       { kind: 'scalar', label: 'Diet', palette: 'diet', range: 'fixed', min: 0, max: 1, lo: 'grazer', hi: 'predator', v: (c) => c.diet },
+  speed:      { kind: 'scalar', label: 'Speed', palette: 'plasma', range: 'robust', lo: 'slow', hi: 'fast', v: (c) => c.speed },
+  size:       { kind: 'scalar', label: 'Size', palette: 'deep', range: 'robust', lo: 'small', hi: 'large', v: (c) => c.radius },
+  sense:      { kind: 'scalar', label: 'Sense', palette: 'mako', range: 'robust', lo: 'short-sighted', hi: 'keen', v: (c) => c.sense },
+  generation: { kind: 'scalar', label: 'Generation', palette: 'magma', range: 'full', lo: 'gen', hi: 'gen', v: (c) => c.generation || 0 },
+  age:        { kind: 'scalar', label: 'Age', palette: 'inferno', range: 'fixed', min: 0, max: 1, lo: 'newborn', hi: 'elder', v: (c) => (c.age || 0) / (c.maxAge || 5000) },
+  energy:     { kind: 'scalar', label: 'Energy', palette: 'viridis', range: 'fixed', min: 0, max: 1, lo: 'starving', hi: 'well fed', v: (c) => (c.energy || 0) / (c.maxEnergy || 100) },
+  kin:        { kind: 'kin', label: 'Kin' },
+  density:    { kind: 'field', label: 'Density', palette: 'magma', lo: 'sparse', hi: 'crowded' },
+  territory:  { kind: 'field', label: 'Territory', lo: '', hi: '' },
+};
+export const LENS_NAMES = Object.keys(LENS_DEFS);
+
 const PRED = { L: 0, B: 0, Wd: 0, wig: 0 };        // scratch: no per-creature allocation
 function drawPredatorBody(ctx, c, st, r) {
   const sleek = 1 + (c.diet - 0.5) * 0.8;            // more predatory -> longer
@@ -101,7 +201,8 @@ function drawPredatorBody(ctx, c, st, r) {
 // transform. `haloA` is the alpha left over from the halo pass (the original single-pass drawing
 // let it leak into the tentacles/oral arms, which is part of the look). `fine` = draw small
 // details (photophores, jaw, lure, eye, oral arms, canals); otherwise a cheaper silhouette.
-function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
+// `lc` = lens colour stop (see getPalette) overriding the hue-derived colours, or null/undefined.
+function drawBody(ctx, sprites, time, c, st, vit, haloA, fine, lc) {
   const r = c.radius;
   const pulse = c.pulse || 0;
   const hi = hueIdx(c.hue);
@@ -115,11 +216,11 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
     const { L, B, Wd, wig } = drawPredatorBody(ctx, c, st, r);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 0.8 * vit + 0.2;
-    ctx.fillStyle = hsl(h, 70, 10 + lightBoost * 0.5);
+    ctx.fillStyle = lc ? lc.fill : hsl(h, 70, 10 + lightBoost * 0.5);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = vit;
-    ctx.strokeStyle = hsl(h, 100, 58 + lightBoost);
+    ctx.strokeStyle = lc ? (pulse > 0.4 ? lc.bright : lc.stroke) : hsl(h, 100, 58 + lightBoost);
     ctx.stroke();
     // tail fin (forked, wiggling)
     const tx = -B, ty = wig * r * 0.3;
@@ -133,7 +234,7 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
     ctx.stroke();
     if (!fine) return;
     // lateral line of photophores
-    ctx.fillStyle = hsl(h + 30, 100, 75);
+    ctx.fillStyle = lc ? lc.accent : hsl(h + 30, 100, 75);
     for (let k = 0; k < 4; k++) {
       const px = L * 0.35 - k * r * 0.42;
       ctx.globalAlpha = vit * (0.5 + 0.5 * Math.sin(time * 4 - k * 0.9 + c.id));
@@ -143,7 +244,7 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
     // jaw hint: open V at the snout
     const open = 0.18 + pulse * 0.35 + 0.06 * Math.sin(time * 3 + c.id);
     ctx.globalAlpha = vit;
-    ctx.strokeStyle = hsl(h, 100, 80);
+    ctx.strokeStyle = lc ? lc.bright : hsl(h, 100, 80);
     ctx.lineWidth = lw * 0.8;
     ctx.beginPath();
     ctx.moveTo(L * 0.98, 0);
@@ -161,7 +262,7 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
       // anglerfish lure
       const lx = L * 0.9 + Math.sin(time * 2 + c.id) * r * 0.2, ly = -Wd * 1.9;
       ctx.globalAlpha = 0.9 * vit * 0.6;
-      ctx.strokeStyle = hsl(h, 80, 60);
+      ctx.strokeStyle = lc ? lc.stroke : hsl(h, 80, 60);
       ctx.lineWidth = lw * 0.5;
       ctx.beginPath();
       ctx.moveTo(L * 0.3, -Wd * 0.85);
@@ -169,7 +270,7 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
       ctx.stroke();
       const ls = r * (0.9 + pulse);
       ctx.globalAlpha = vit * (0.7 + 0.3 * Math.sin(time * 5 + c.id));
-      ctx.drawImage(sprites.glow[(hi + 3) % HUE_BUCKETS], lx - ls, ly - ls, ls * 2, ls * 2);
+      ctx.drawImage(lc ? lc.img : sprites.glow[(hi + 3) % HUE_BUCKETS], lx - ls, ly - ls, ls * 2, ls * 2);
     }
   } else {
     // ---- grazer: pulsing jellyfish bell with trailing tentacles ----
@@ -182,7 +283,7 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
     const tl = r * (2.2 + (1 - c.diet) * 1.4);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = haloA * 0.55 * vit;
-    ctx.strokeStyle = hsl(h, 90, 62 + lightBoost);
+    ctx.strokeStyle = lc ? lc.stroke : hsl(h, 90, 62 + lightBoost);
     ctx.lineWidth = lw * 0.7;
     ctx.beginPath();
     const tph = time * (1.6 + c.thrust * 2) + c.id * 0.37;
@@ -197,7 +298,7 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
     if (fine) {
       // oral arms (short frilly centre)
       ctx.globalAlpha = haloA * 0.5 * vit;
-      ctx.strokeStyle = hsl(h + 20, 100, 75);
+      ctx.strokeStyle = lc ? lc.accent : hsl(h + 20, 100, 75);
       ctx.lineWidth = lw * 1.3;
       ctx.beginPath();
       const ph0 = time * 2 + c.id;
@@ -222,17 +323,17 @@ function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
     ctx.closePath();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 0.55 * vit + 0.15;
-    ctx.fillStyle = hsl(h, 70, 22 + lightBoost * 0.6);
+    ctx.fillStyle = lc ? lc.fill2 : hsl(h, 70, 22 + lightBoost * 0.6);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = vit;
-    ctx.strokeStyle = hsl(h, 100, 62 + lightBoost);
+    ctx.strokeStyle = lc ? (pulse > 0.4 ? lc.bright : lc.stroke) : hsl(h, 100, 62 + lightBoost);
     ctx.lineWidth = lw;
     ctx.stroke();
     if (!fine) return;
     // inner radial canals
     ctx.globalAlpha = 0.45 * vit;
-    ctx.strokeStyle = hsl(h + 15, 100, 72);
+    ctx.strokeStyle = lc ? lc.accent : hsl(h + 15, 100, 72);
     ctx.lineWidth = lw * 0.6;
     ctx.beginPath();
     for (let k = -1; k <= 1; k++) {
@@ -563,6 +664,188 @@ export function createRenderer(canvas) {
   let seasonTint = 0, seasonTintWorld = null, seasonFlash = 0, seasonFlashHue = 130;
   let rayGradKey = '', rayGrads = [];
   let quality = 2, qualityOverride = null;  // adaptive quality level (see updateQuality)
+
+  // ---------- lenses ----------
+  // lensName null => default rendering, untouched. Scalar lenses resolve a palette stop per creature
+  // (st.lc); 'kin' dims (st.dim); field lenses paint a coarse grid overlay under the creatures.
+  let lensName = null, lensDef = null, lensPal = null;
+  let lensLo = 0, lensHi = 1, lensRangeAt = -1e9, lensKinSpecies = null;
+  const lensInfo = { name: null, label: 'Species', kind: 'none', lo: '', hi: '', min: null, max: null, gradient: null, species: null };
+  const lensVals = [];
+  function setLens(name) {
+    const def = name && LENS_DEFS[name];
+    lensName = def && def.kind !== 'none' ? name : null;
+    lensDef = lensName ? def : null;
+    lensPal = lensDef && lensDef.palette ? getPalette(lensDef.palette) : null;
+    lensRangeAt = -1e9;
+    fieldAt = -1e9;
+    if (lensDef && lensDef.range === 'fixed') { lensLo = lensDef.min; lensHi = lensDef.max; }
+    syncLensInfo();
+  }
+  function syncLensInfo() {
+    const d = lensDef || LENS_DEFS.species;
+    lensInfo.name = lensName;
+    lensInfo.label = d.label;
+    lensInfo.kind = d.kind;
+    lensInfo.lo = d.lo || '';
+    lensInfo.hi = d.hi || '';
+    lensInfo.gradient = lensPal ? lensPal.css : null;
+    lensInfo.min = d.kind === 'scalar' ? lensLo : d.kind === 'field' && lensName === 'density' ? 0 : null;
+    lensInfo.max = d.kind === 'scalar' ? lensHi : d.kind === 'field' && lensName === 'density' ? fieldMaxShown : null;
+    lensInfo.species = lensKinSpecies;
+  }
+  // Called once per frame while a lens is active (cheap; range refresh ~4x/s).
+  function lensPrep(world, creatures) {
+    if (lensDef.kind === 'kin') {
+      if (selectedId == null) lensKinSpecies = null;
+      else { const sel = findById(creatures, selectedId); if (sel) lensKinSpecies = sel.speciesId; } // keep last if it died
+      lensInfo.species = lensKinSpecies;
+      return;
+    }
+    if (lensDef.kind !== 'scalar' || lensDef.range === 'fixed') return;
+    if (time - lensRangeAt < 0.25 && lensRangeAt > 0) return;
+    const first = lensRangeAt < 0;
+    lensRangeAt = time;
+    const n = creatures.length;
+    if (!n) return;
+    const v = lensDef.v;
+    let lo, hi;
+    if (lensDef.range === 'full') {
+      lo = Infinity; hi = -Infinity;
+      for (let i = 0; i < n; i++) { const x = v(creatures[i]); if (x < lo) lo = x; if (x > hi) hi = x; }
+    } else {
+      lensVals.length = n;
+      for (let i = 0; i < n; i++) lensVals[i] = v(creatures[i]);
+      lensVals.sort((a, b) => a - b);
+      lo = lensVals[Math.floor((n - 1) * 0.03)]; hi = lensVals[Math.ceil((n - 1) * 0.97)];
+    }
+    if (!(hi - lo > 1e-6)) hi = lo + 1;
+    if (first || lensDef.range === 'full') { lensLo = lo; lensHi = hi; }
+    else { lensLo = lerp(lensLo, lo, 0.35); lensHi = lerp(lensHi, hi, 0.35); }
+    lensInfo.min = lensLo; lensInfo.max = lensHi;
+  }
+
+  // ---- field overlays (density / territory): coarse grid -> tiny canvas -> smooth upscale
+  const FGX = 64, FGY = 40, FUP = 4;                   // grid cells; upscale factor of the mid canvas
+  const fieldSmall = makeCanvas(FGX, FGY), fieldMid = makeCanvas(FGX * FUP, FGY * FUP);
+  const fsCtx = fieldSmall.getContext('2d'), fmCtx = fieldMid.getContext('2d');
+  const fieldImg = fsCtx.createImageData(FGX, FGY);
+  const fGrid = new Float32Array(FGX * FGY), fTmp = new Float32Array(FGX * FGY);
+  let fSpecies = new Float32Array(0);
+  let fieldAt = -1e9, fieldMax = 4, fieldMaxShown = 0, fieldWorld = null;
+  const KERN = [0.25, 0.5, 1, 0.5, 0.25];              // separable splat kernel (5x5)
+  function blurGrid(a, tmp, passes) {
+    for (let p = 0; p < passes; p++) {
+      for (let y = 0; y < FGY; y++) {
+        const o = y * FGX;
+        for (let x = 0; x < FGX; x++) {
+          const l = a[o + (x > 0 ? x - 1 : x)], r = a[o + (x < FGX - 1 ? x + 1 : x)];
+          tmp[o + x] = (l + 2 * a[o + x] + r) * 0.25;
+        }
+      }
+      for (let y = 0; y < FGY; y++) {
+        const o = y * FGX, u = (y > 0 ? y - 1 : y) * FGX, d = (y < FGY - 1 ? y + 1 : y) * FGX;
+        for (let x = 0; x < FGX; x++) a[o + x] = (tmp[u + x] + 2 * tmp[o + x] + tmp[d + x]) * 0.25;
+      }
+    }
+  }
+  function updateField(world, first) {
+    const creatures = world.creatures;
+    const sx = FGX / world.width, sy = FGY / world.height;
+    const data = fieldImg.data;
+    if (lensName === 'density') {
+      fGrid.fill(0);
+      for (let i = 0; i < creatures.length; i++) {
+        const c = creatures[i];
+        const gx = c.x * sx - 0.5, gy = c.y * sy - 0.5;
+        const x0 = Math.floor(gx), y0 = Math.floor(gy), fx = gx - x0, fy = gy - y0;
+        const w = 0.6 + c.radius / 10;              // bigger bodies weigh a little more
+        for (let j = 0; j < 4; j++) {
+          const xx = x0 + (j & 1), yy = y0 + (j >> 1);
+          if (xx < 0 || yy < 0 || xx >= FGX || yy >= FGY) continue;
+          fGrid[yy * FGX + xx] += w * ((j & 1) ? fx : 1 - fx) * ((j >> 1) ? fy : 1 - fy);
+        }
+      }
+      blurGrid(fGrid, fTmp, 2);
+      let mx = 0;
+      for (let i = 0; i < fGrid.length; i++) if (fGrid[i] > mx) mx = fGrid[i];
+      const target = Math.max(0.8, mx * 0.75);           // top quarter saturates: hotspots read as hot
+      fieldMax = first ? target : lerp(fieldMax, target, 0.3);
+      fieldMaxShown = fieldMax / (sx * sy) * 1e6 / 1.1 / 0.75;  // ≈ creatures per million unit² (legend only)
+      const rgb = lensPal.rgb;
+      for (let i = 0; i < fGrid.length; i++) {
+        const t = Math.min(1, fGrid[i] / fieldMax);
+        const k = i * 4;
+        if (t < 0.05) { data[k + 3] = 0; continue; }
+        const c = rgb[Math.min(LENS_STOPS - 1, (t * LENS_STOPS) | 0)];
+        data[k] = c[0]; data[k + 1] = c[1]; data[k + 2] = c[2];
+        data[k + 3] = Math.round(255 * Math.min(0.8, Math.pow(t, 0.9) * 0.8));
+      }
+    } else {
+      // territory: per-species weight grids, then argmax per cell
+      const slot = new Map();
+      const hues = [];
+      for (let i = 0; i < creatures.length; i++) {
+        const id = creatures[i].speciesId;
+        if (!slot.has(id)) { slot.set(id, hues.length); hues.push(world.species?.get?.(id)?.hue ?? creatures[i].hue); }
+      }
+      const S = hues.length, N = FGX * FGY;
+      if (fSpecies.length < S * N) fSpecies = new Float32Array(S * N * 1.5 | 0);
+      fSpecies.fill(0, 0, S * N);
+      for (let i = 0; i < creatures.length; i++) {
+        const c = creatures[i];
+        const base = slot.get(c.speciesId) * N;
+        const cx = Math.floor(c.x * sx), cy = Math.floor(c.y * sy);
+        for (let dy = -2; dy <= 2; dy++) {
+          const yy = cy + dy;
+          if (yy < 0 || yy >= FGY) continue;
+          const ky = KERN[dy + 2];
+          for (let dx = -2; dx <= 2; dx++) {
+            const xx = cx + dx;
+            if (xx < 0 || xx >= FGX) continue;
+            fSpecies[base + yy * FGX + xx] += ky * KERN[dx + 2];
+          }
+        }
+      }
+      const owner = fTmp;   // reuse: owner slot per cell (-1 none)
+      for (let p = 0; p < N; p++) {
+        let best = -1, bw = 0, tot = 0;
+        for (let s = 0; s < S; s++) { const w = fSpecies[s * N + p]; tot += w; if (w > bw) { bw = w; best = s; } }
+        owner[p] = bw > 0.12 ? best : -1;
+        fGrid[p] = tot > 0 ? (bw / tot) * Math.min(1, bw / 0.9) : 0;   // purity x presence
+      }
+      for (let y = 0; y < FGY; y++) {
+        for (let x = 0; x < FGX; x++) {
+          const p = y * FGX + x, k = p * 4, o = owner[p];
+          if (o < 0) { data[k + 3] = 0; continue; }
+          // contested border: a neighbour owned by another species -> fade, giving soft seams
+          const edge = (x > 0 && owner[p - 1] >= 0 && owner[p - 1] !== o) || (x < FGX - 1 && owner[p + 1] >= 0 && owner[p + 1] !== o)
+            || (y > 0 && owner[p - FGX] >= 0 && owner[p - FGX] !== o) || (y < FGY - 1 && owner[p + FGX] >= 0 && owner[p + FGX] !== o);
+          const c = hslToRgb(hues[o], 85, 52);
+          data[k] = c[0]; data[k + 1] = c[1]; data[k + 2] = c[2];
+          data[k + 3] = Math.round(255 * (0.1 + 0.34 * fGrid[p]) * (edge ? 0.45 : 1));
+        }
+      }
+    }
+    fsCtx.putImageData(fieldImg, 0, 0);
+    fmCtx.clearRect(0, 0, fieldMid.width, fieldMid.height);
+    fmCtx.imageSmoothingEnabled = true;
+    fmCtx.imageSmoothingQuality = 'high';
+    // soften cell edges (~1 cell); ignored where canvas filters are unsupported (JS blur still applies)
+    fmCtx.filter = lensName === 'density' ? 'blur(3px)' : 'blur(5px)';
+    fmCtx.drawImage(fieldSmall, 0, 0, fieldMid.width, fieldMid.height);
+    fmCtx.filter = 'none';
+    fieldWorld = world;
+    if (lensName === 'density') lensInfo.max = fieldMaxShown;
+  }
+  function drawField(world) {
+    if (time - fieldAt >= 0.25 || fieldWorld !== world) { const first = fieldAt < -1e8; fieldAt = time; updateField(world, first); }
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalCompositeOperation = lensName === 'density' ? 'lighter' : 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.drawImage(fieldMid, 0, 0, world.width, world.height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
 
   // ---------- sizing ----------
   let vignette = null, vignetteKey = '';
@@ -1133,7 +1416,7 @@ export function createRenderer(canvas) {
       const tr = st.trail;
       if (tr.length < 3) continue;
       ctx.globalAlpha = 0.16 * st.alpha;
-      ctx.strokeStyle = hsl(c.hue, 90, 60);
+      ctx.strokeStyle = st.lc ? st.lc.stroke : hsl(c.hue, 90, 60);
       ctx.lineWidth = c.radius * 0.4;
       ctx.beginPath();
       ctx.moveTo(tr[0], tr[1]);
@@ -1371,6 +1654,7 @@ export function createRenderer(canvas) {
     drawRocks(world, view);
     drawFood(world, view);
     drawBubbles(dt, view);
+    if (lensDef && lensDef.kind === 'field') drawField(world);
 
     // update per-creature animation state & cull
     const visible = visList;
@@ -1400,10 +1684,46 @@ export function createRenderer(canvas) {
     visible.sort(byDiet);
     const nVis = visible.length;
     visSt.length = nVis;
-    for (let i = 0; i < nVis; i++) {
-      const c = visible[i], st = anim.get(c.id);
-      st.alpha = vitality(c);
-      visSt[i] = st;
+    const lensKind = lensDef ? lensDef.kind : null;
+    if (lensKind === 'scalar') {
+      // Scalar lens: one palette stop per creature (cached strings + sprites, like hue buckets).
+      lensPrep(world, creatures);
+      const v = lensDef.v, stops = lensPal.stops, lo = lensLo, inv = (LENS_STOPS - 1) / (lensHi - lensLo || 1);
+      for (let i = 0; i < nVis; i++) {
+        const c = visible[i], st = anim.get(c.id);
+        st.alpha = vitality(c);
+        st.dim = 1;
+        const k = Math.round((v(c) - lo) * inv);
+        st.lc = stops[k < 0 ? 0 : k >= LENS_STOPS ? LENS_STOPS - 1 : k];
+        visSt[i] = st;
+      }
+    } else if (lensKind === 'kin') {
+      lensPrep(world, creatures);
+      const sp = lensKinSpecies;
+      for (let i = 0; i < nVis; i++) {
+        const c = visible[i], st = anim.get(c.id);
+        // kin glow brighter (dim > 1 boosts the halo below), everyone else fades to 25%
+        st.dim = sp == null ? 1 : c.speciesId === sp ? 1.6 : 0.25;
+        st.alpha = Math.min(1, vitality(c) * st.dim);
+        st.lc = null;
+        visSt[i] = st;
+      }
+    } else if (lensKind === 'field') {
+      // creatures step back (density) so the overlay reads; territory keeps them at full strength
+      const fd = lensName === 'density' ? 0.45 : 1;
+      for (let i = 0; i < nVis; i++) {
+        const c = visible[i], st = anim.get(c.id);
+        st.alpha = vitality(c) * fd;
+        st.lc = null; st.dim = fd;
+        visSt[i] = st;
+      }
+    } else {
+      for (let i = 0; i < nVis; i++) {
+        const c = visible[i], st = anim.get(c.id);
+        st.alpha = vitality(c);
+        st.lc = null; st.dim = 1;
+        visSt[i] = st;
+      }
     }
     visibleCount = nVis;
 
@@ -1421,6 +1741,7 @@ export function createRenderer(canvas) {
     // faded to zero at the edge) drawn smaller: -40% / -58% fill. Full quality is unchanged.
     const crop = quality === 2 ? 1 : quality === 1 ? 0.8 : 0.68;
     const haloSprites = quality === 2 ? sprites.glow : tightGlow(crop);
+    const lensHalo = lensKind === 'scalar' ? (quality === 2 ? lensPal.glow : paletteTight(lensPal, crop)) : null;
 
     // Pass 1 (additive, world transform): halos, and halo+dot for tiny creatures.
     ctx.globalCompositeOperation = 'lighter';
@@ -1428,13 +1749,14 @@ export function createRenderer(canvas) {
     for (let i = 0; i < nVis; i++) {
       const c = visible[i], st = visSt[i];
       const vit = st.alpha;
+      const lc = st.lc;
       const hIdx = hueIdx(c.hue);
-      const img = sprites.glow[hIdx];
-      const hA = haloAlpha(c, vit);
+      const img = lc ? lc.img : sprites.glow[hIdx];
+      const hA = st.dim === 1 ? haloAlpha(c, vit) : Math.min(1, haloAlpha(c, vit) * st.dim);
       st.hA = hA;
-      const hs = haloSize(c) * crop;
+      const hs = haloSize(c) * crop * (st.dim > 1 ? 1.4 : 1);
       ctx.globalAlpha = hA;
-      ctx.drawImage(haloSprites[hIdx], c.x - hs, c.y - hs, hs * 2, hs * 2);
+      ctx.drawImage(lc ? lensHalo[lc.i] : haloSprites[hIdx], c.x - hs, c.y - hs, hs * 2, hs * 2);
       const lodPx = c.radius * z;
       st.lod = lodPx < tinyPx ? 0 : lodPx < finePx ? 1 : 2;
       if (st.lod === 0) {
@@ -1457,7 +1779,7 @@ export function createRenderer(canvas) {
         const ang = c.angle || 0;
         const cs = Math.cos(ang) * k, sn = Math.sin(ang) * k;
         ctx.setTransform(cs, sn, -sn, cs, ox + c.x * k, oy + c.y * k);
-        drawBody(ctx, sprites, time, c, st, st.alpha, st.hA, st.lod === 2);
+        drawBody(ctx, sprites, time, c, st, st.alpha, st.hA, st.lod === 2, st.lc);
       }
       // Pass 3 (additive, world transform): bright nuclei.
       setWorldTransform();
@@ -1468,8 +1790,8 @@ export function createRenderer(canvas) {
         const c = visible[i];
         const pulse = c.pulse || 0;
         const cs = c.radius * (0.9 + pulse * 0.8);
-        ctx.globalAlpha = clamp(0.55 * st.alpha + pulse * 0.5, 0, 1);
-        ctx.drawImage(sprites.glow[hueIdx(c.hue)], c.x - cs, c.y - cs, cs * 2, cs * 2);
+        ctx.globalAlpha = clamp(0.55 * st.alpha + pulse * 0.5 * (st.dim < 1 ? st.dim : 1), 0, 1);
+        ctx.drawImage(st.lc ? st.lc.img : sprites.glow[hueIdx(c.hue)], c.x - cs, c.y - cs, cs * 2, cs * 2);
       }
     }
     ctx.globalAlpha = 1;
@@ -1517,6 +1839,12 @@ export function createRenderer(canvas) {
     setQuality(q) { qualityOverride = q == null ? null : clamp(Math.round(q), 0, 2); if (qualityOverride != null) quality = qualityOverride; },
     /** Extra: report the total work time of the last frame (ms; sim + render + UI) to drive adaptive quality. */
     noteFrameTime(ms) { if (Number.isFinite(ms)) reportedWork = ms; },
+    /** Extra: scientific lens — name in LENS_NAMES ('diet', 'speed', 'size', 'sense', 'generation', 'age',
+     *  'energy', 'kin', 'density', 'territory'; 'species' or null = default look). */
+    setLens(name) { setLens(name); },
+    get lens() { return lensName; },
+    /** Extra: live legend info for the active lens { name, label, kind, lo, hi, min, max, gradient, species }. */
+    get lensInfo() { return lensInfo; },
     /** Extra: perf counters of the last frame { renderMs, workEma, quality, visible, detailed }. */
     get stats() { return stats; },
   };
