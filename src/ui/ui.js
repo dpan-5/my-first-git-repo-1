@@ -17,6 +17,9 @@
 //   onDeselect(),                       // optional: inspector close button. If absent, the UI dispatches a
 //                                       //   synthetic Escape keydown on window (main binds Esc = deselect).
 //   showStart: true,                    // optional: false skips the start overlay (onStart not called)
+//   onScenario(id),                     // optional: a scenario card on the start overlay was clicked (called INSTEAD
+//                                       //   of onStart; a user gesture). Cards only render when this is given.
+//   scenario: id,                       // optional: id of a scenario already loaded (?scenario=) -> card marked current
 // });
 // ui.update(world, { paused, speed, selectedId, following, audioOn, tool, fps,
 //                    panels? });        // optional panels: { tree, controls, chronicle, guide, challenges, cinema } booleans -> button highlight
@@ -33,6 +36,7 @@ import { createSpeciesList } from './species.js';
 import { createInspector } from './inspector.js';
 import { createFeed } from './feed.js';
 import { createSeasonDial } from './season.js';
+import { SCENARIOS } from '../scenarios/scenarios.js';   // pure data, no sim import
 
 const SPEEDS = [0.5, 1, 2, 4, 8];
 const TICK_DT = 1 / 30; // mirrors sim TICK_DT (UI must not import sim)
@@ -307,6 +311,7 @@ export function createUI(opts = {}) {
         el('h1', { id: 'lumen-start-title' }, 'Lumen Deep'),
         el('p', { class: 'tagline' }, 'Four thousand metres down, glowing creatures graze, hunt and divide. Every birth copies a genome with tiny mistakes — watch new species bloom and fade in the dark.'),
         el('div', { class: 'start-actions' }, dive, resumeBtn),
+        typeof opts.onScenario === 'function' ? scenarioPicker() : null,
         el('p', { class: 'start-hint mono' }, 'sound on · drag to pan · pinch or scroll to zoom')));
     root.append(overlay);
     dive.addEventListener('click', start);
@@ -321,7 +326,38 @@ export function createUI(opts = {}) {
     });
     requestAnimationFrame(() => dive.focus({ preventScroll: true }));
   }
-  function start(resume = false) {
+  // Curated starting worlds: a grid of cards (a horizontal scroll row on phones) under "Dive in".
+  function scenarioPicker() {
+    const list = el('ul', { class: 'scn-list', role: 'list' });
+    for (const sc of SCENARIOS) {
+      const current = opts.scenario === sc.id;
+      const b = el('button', {
+        class: 'scn-card' + (current ? ' is-current' : ''), type: 'button', style: `--scn-hue:${sc.hue}`,
+        'data-scenario': sc.id, title: `${sc.title} · seed ${sc.seed}`,
+        'aria-label': `${sc.title}: ${sc.blurb}${current ? ' (loaded)' : ''}`,
+        html: `<svg class="scn-ico" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${sc.icon}</svg>`
+          + '<span class="scn-text"><span class="scn-title"></span><span class="scn-blurb"></span></span>',
+      });
+      b.querySelector('.scn-title').textContent = sc.title;
+      b.querySelector('.scn-blurb').textContent = sc.blurb;
+      b.addEventListener('click', () => start(false, sc.id));
+      list.append(el('li', {}, b));
+    }
+    // Arrow keys move between cards (Tab still cycles through every overlay button).
+    list.addEventListener('keydown', (e) => {
+      const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      if (!d) return;
+      const cards = [...list.querySelectorAll('.scn-card')];
+      const i = cards.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      cards[(i + d + cards.length) % cards.length].focus();
+    });
+    return el('section', { class: 'scn', 'aria-labelledby': 'lumen-scn-title' },
+      el('p', { class: 'scn-head mono', id: 'lumen-scn-title' }, 'or begin in a curated sea'),
+      list);
+  }
+  function start(resume = false, scenarioId = null) {
     if (started) return;
     started = true;
     root.classList.remove('is-prestart');
@@ -329,7 +365,8 @@ export function createUI(opts = {}) {
       overlay.classList.add('leaving');
       setTimeout(() => overlay && overlay.remove(), 900);
     }
-    if (resume === true && typeof opts.onResume === 'function') opts.onResume();
+    if (scenarioId && typeof opts.onScenario === 'function') opts.onScenario(scenarioId);
+    else if (resume === true && typeof opts.onResume === 'function') opts.onResume();
     else call('onStart');
     requestAnimationFrame(() => { chart.draw(world, true); species.render(world); });
   }

@@ -17,17 +17,23 @@ import { createPhotoMode } from './photo/photo.js';
 import { createTour } from './tour/tour.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
+import { SCENARIOS, createScenarioWorld } from './scenarios/scenarios.js';
 import { saveToFile, loadFromFile, autosave, autosaveSync, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
 
 const params = new URLSearchParams(location.search);
 const initialSeed = params.has('seed') ? (parseInt(params.get('seed'), 10) || 1) : (Math.random() * 1e9) | 0;
+// ?scenario=<id> preselects a curated starting world (wins over ?seed=; the scenario fixes its own seed).
+const initialScenario = SCENARIOS.find((s) => s.id === params.get('scenario')) || null;
+if (params.has('scenario') && !initialScenario) {   // unknown id: drop it so the URL matches the world
+  const u = new URL(location.href); u.searchParams.delete('scenario'); history.replaceState(null, '', u);
+}
 
 const canvas = document.getElementById('view');
 const renderer = createRenderer(canvas);
 const audio = createAudio();
 
 const state = {
-  world: createWorld({ seed: initialSeed }),
+  world: initialScenario ? createScenarioWorld(initialScenario.id, createWorld) : createWorld({ seed: initialSeed }),
   paused: false,
   speed: 1,
   started: false,
@@ -39,6 +45,7 @@ const state = {
 
 const ui = createUI({
   world: state.world,
+  scenario: initialScenario?.id,
   onStart() {
     state.started = true;
     tour.maybeAutoStart();
@@ -48,6 +55,7 @@ const ui = createUI({
   onSpeed(n) { state.speed = n; },
   onReset(seed) { reset(seed); },
   onResume() { resume(); },
+  onScenario(id) { startScenario(id); },
   onReplayTour() { tour.start(); },
   onDeselect() { select(null); setFollow(null); },
   onSave() { save(); },
@@ -63,6 +71,9 @@ const ui = createUI({
   onTogglePanel(name) { panels[name]?.toggle(); },
 });
 
+if (initialScenario) {   // keep ?seed= in step with the scenario's own seed
+  const u = new URL(location.href); u.searchParams.set('seed', state.world.seed); history.replaceState(null, '', u);
+}
 renderer.onFollowChange?.((id) => { state.following = id; });
 
 const treeHost = document.createElement('div');
@@ -141,6 +152,19 @@ function reset(seed) {
   swapWorld(createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 }));
 }
 
+function startScenario(id) {
+  const sc = SCENARIOS.find((s) => s.id === id);
+  if (!sc) return;
+  state.started = true;
+  audio.start().catch(() => {});
+  swapWorld(createScenarioWorld(id, createWorld));
+  const url = new URL(location.href);
+  url.searchParams.set('scenario', id);
+  history.replaceState(null, '', url);
+  notify(`Scenario · ${sc.title}`);
+  tour.maybeAutoStart();
+}
+
 function swapWorld(w, { rewind = false } = {}) {
   state.world = w;
   acc = 0;
@@ -151,6 +175,7 @@ function swapWorld(w, { rewind = false } = {}) {
   ui.setWorld(state.world);
   const url = new URL(location.href);
   url.searchParams.set('seed', state.world.seed);
+  url.searchParams.delete('scenario');   // startScenario() re-adds it; any other world is not that scenario
   history.replaceState(null, '', url);
 }
 
