@@ -9,12 +9,14 @@
 //   onToolChange(tool),                 // 'inspect' | 'feed'
 //   onSelectSpecies(id),
 //   onFollow(creatureId | null),
-//   onToggleTree(),                     // "Tree of life" button (main binds the T key itself)
+//   onTogglePanel(name),                // name: 'tree' | 'controls' | 'chronicle' | 'guide' (top-bar buttons;
+//                                       //   main binds T/E/J/G itself). 'tree' falls back to onToggleTree().
 //   onDeselect(),                       // optional: inspector close button. If absent, the UI dispatches a
 //                                       //   synthetic Escape keydown on window (main binds Esc = deselect).
 //   showStart: true,                    // optional: false skips the start overlay (onStart not called)
 // });
-// ui.update(world, { paused, speed, selectedId, following, audioOn, tool, fps });  // every frame
+// ui.update(world, { paused, speed, selectedId, following, audioOn, tool, fps,
+//                    panels? });        // optional panels: { tree, controls, chronicle, guide } booleans -> button highlight
 // ui.handleEvents(events, world);
 // ui.showInspector(creature | null);    // every frame; null after a live creature + same selectedId => "deceased"
 // ui.setWorld(world);
@@ -81,8 +83,24 @@ export function createUI(opts = {}) {
   };
   for (const [t, b] of Object.entries(toolBtns)) { b.addEventListener('click', () => call('onToolChange', t)); toolSeg.append(b); }
 
-  const treeBtn = el('button', { class: 'icon-btn tree-btn', 'aria-label': 'Tree of life (T)', title: 'Tree of life  ·  T', html: icon('tree') + '<span class="btn-label">Tree</span>' });
-  treeBtn.addEventListener('click', () => call('onToggleTree'));
+  const PANEL_BTNS = [
+    ['tree', 'Tree of Life', 'Tree', 'T', 'tree'],
+    ['controls', 'Environment', 'Environment', 'E', 'sliders'],
+    ['chronicle', 'Chronicle', 'Chronicle', 'J', 'book'],
+    ['guide', 'Field Guide', 'Guide', 'G', 'guide'],
+  ];
+  const panelBtns = {};
+  const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
+  for (const [name, title, short, key, ico] of PANEL_BTNS) {
+    const b = el('button', { class: 'icon-btn panel-btn', 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
+      html: icon(ico) + `<span class="btn-label">${short}</span>` });
+    b.addEventListener('click', () => {
+      if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
+      else if (name === 'tree') call('onToggleTree');
+    });
+    panelBtns[name] = b;
+    panelGroup.append(b);
+  }
 
   const audioBtn = el('button', { class: 'icon-btn', 'aria-label': 'Toggle sound (M)', title: 'Sound  ·  M' });
 
@@ -102,7 +120,8 @@ export function createUI(opts = {}) {
   // help popover
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× → 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
-    ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['Esc', 'Close tree / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
+    ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'],
+    ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
     el('div', { class: 'pop-title' }, 'Shortcuts'),
@@ -116,7 +135,7 @@ export function createUI(opts = {}) {
     el('div', { class: 'brand' }, el('span', { class: 'brand-mark', 'aria-hidden': 'true' }), el('span', { class: 'brand-name' }, 'Lumen Deep')),
     el('div', { class: 'stats' }, statTime.node, statPop.node, statSp.node, statFps.node),
     el('div', { class: 'controls' },
-      pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), treeBtn, audioBtn, resetWrap, helpWrap));
+      pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, resetWrap, helpWrap));
   root.append(topbar);
 
   pauseBtn.addEventListener('click', () => call('onTogglePause'));
@@ -166,9 +185,9 @@ export function createUI(opts = {}) {
   };
   const grabber = el('button', { class: 'sheet-grab', 'aria-label': 'Expand or collapse panel' }, el('span'));
   const sheetTabs = el('nav', { class: 'sheet-tabs' }, Object.values(tabs));
-  const colL = el('div', { class: 'col col-left' }, chartPanel.node);
-  const colR = el('div', { class: 'col col-right' }, speciesPanel.node, inspPanel.node);
-  const dock = el('div', { class: 'dock', 'data-tab': store.get('tab', 'chart') }, grabber, sheetTabs, el('div', { class: 'sheet-body' }, colL, colR));
+  // All panels live in the right column so the left edge stays free for main's Environment panel.
+  const colR = el('div', { class: 'col col-right' }, chartPanel.node, speciesPanel.node, inspPanel.node);
+  const dock = el('div', { class: 'dock', 'data-tab': store.get('tab', 'chart') }, grabber, sheetTabs, el('div', { class: 'sheet-body' }, colR));
   root.append(dock);
   grabber.addEventListener('click', () => setSheetOpen(!dock.classList.contains('sheet-open')));
 
@@ -406,6 +425,11 @@ export function createUI(opts = {}) {
       state = { ...state, ...s };
       if (prev.paused !== state.paused || prev.speed !== state.speed || prev.tool !== state.tool ||
           prev.audioOn !== state.audioOn || prev.following !== state.following || prevTool === null) syncControls();
+      if (state.panels) for (const k in panelBtns) {
+        const on = !!state.panels[k];
+        setClass(panelBtns[k], 'active', on);
+        setAttr(panelBtns[k], 'aria-pressed', String(on));
+      }
       if (prev.selectedId !== state.selectedId && state.selectedId == null && inspector.current) {
         inspector.clear();
         syncInspectorVisibility('none');
@@ -450,6 +474,12 @@ export function createUI(opts = {}) {
             const span = sp && sp.extinctTick != null && sp.bornTick != null ? (sp.extinctTick - sp.bornTick) * TICK_DT : 0;
             const lived = span >= 10 ? ` after ${fmtTime(span)}` : '';
             feed.push({ kind: 'extinction', hue: ev.hue ?? (sp ? sp.hue : 0), parts: [{ em: name }, ` went extinct${lived}`] });
+            break;
+          }
+          case 'power': {
+            const label = ev.label || ev.name || 'A strange force';
+            const n = ev.count ? ` · ${ev.count}` : '';
+            feed.push({ kind: 'power', hue: ev.hue ?? 0, parts: [String(label), ' unleashed', n] });
             break;
           }
           case 'bloom': blooms++; if (ev.hue != null) bloomHue = ev.hue; break;

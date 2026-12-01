@@ -31,4 +31,4 @@ export function createFeed() {
   return { node, push, clear() { node.replaceChildren(); } };
 }
 
-const ICONS = { speciation: 'split', extinction: 'dagger', milestone: 'spark', bloom: 'bloom', info: 'wave' };
+const ICONS = { speciation: 'split', extinction: 'dagger', milestone: 'spark', bloom: 'bloom', info: 'wave', power: 'bolt' };

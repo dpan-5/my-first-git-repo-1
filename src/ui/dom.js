@@ -62,6 +62,10 @@ const PATHS = {
   bloom: '<g fill="currentColor" stroke="none"><circle cx="12" cy="12" r="2.2"/><circle cx="7" cy="8" r="1.4"/><circle cx="17" cy="8.5" r="1.2"/><circle cx="16" cy="16.5" r="1.5"/><circle cx="7.6" cy="16" r="1.1"/></g>',
   wave: '<path d="M3 12c2.2-3 4.2-3 6 0s3.8 3 6 0 4-3 6 0"/>',
   tree: '<circle cx="12" cy="5" r="2"/><circle cx="6" cy="18.5" r="2"/><circle cx="18" cy="18.5" r="2"/><circle cx="12" cy="18.5" r="2"/><path d="M12 7v9.5M12 11.5H6v5M12 11.5h6v5"/>',
+  sliders: '<path d="M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="17" r="2"/>',
+  book: '<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4H19v14H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 8h6M9 11h4"/>',
+  guide: '<path d="M3.5 6l5-2 7 2 5-2v14l-5 2-7-2-5 2z"/><path d="M8.5 4v14M15.5 6v14"/>',
+  bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>',
   keyboard: '<rect x="3" y="6.5" width="18" height="11" rx="2.2"/><path d="M7 10h.01M10.3 10h.01M13.6 10h.01M17 10h.01M8 14h8"/>',
 };
 

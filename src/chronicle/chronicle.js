@@ -25,7 +25,12 @@ const MASS_COUNT = 4;
 export function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-const sp = (s) => (s ? `<i data-species="${s.id | 0}">${escapeHtml(s.name)}</i>` : 'an unnamed form');
+// The sim can mint the same binomial twice; later holders get a numeral ("Vela lucens II").
+// `NAMES` is the active chronicle's id -> display-name map (set at the top of observe()).
+let NAMES = null;
+const ROMAN = ['', '', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+export const displayName = (s) => (NAMES && NAMES.get(s.id)) || s.name;
+const sp = (s) => (s ? `<i data-species="${s.id | 0}">${escapeHtml(displayName(s))}</i>` : 'an unnamed form');
 const tideOf = (tick) => Math.floor(tick / TIDE) + 1;
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const num = (n) => (n >= 0 && n < NUM.length ? NUM[n] : String(n));
@@ -83,8 +88,18 @@ const T = {
     (c) => `The lineage of ${c.parent} forks. The new branch, ${c.name}, ${c.traitsLower}`,
   ],
   speciationLate: [
-    (c) => ` First seen at ${c.firstSeen}, it now counts ${c.count} among the living.`,
-    (c) => ` It flickered on the edge of notice since ${c.firstSeen}; now ${c.count} strong.`,
+    (c) => ` First seen in ${c.firstSeen}, it now counts ${c.count} among the living.`,
+    (c) => ` It has flickered at the edge of notice since ${c.firstSeen}; now it is ${c.count} strong.`,
+    (c) => ` I overlooked it in ${c.firstSeen}; I cannot now, with ${c.count} of them about.`,
+  ],
+  speciationMany: [
+    (c) => `${c.N} new forms have taken hold at once: ${c.names}.`,
+    (c) => `The tree of life is branching quickly now. Newly established: ${c.names}.`,
+    (c) => `A flurry of new species, each now well rooted: ${c.names}.`,
+  ],
+  radiation: [
+    (c) => `${c.oneParent} is radiating. ${c.N} daughter species have established themselves: ${c.names}.`,
+    (c) => `The stock of ${c.oneParent} splinters into ${c.n} new forms: ${c.names}.`,
   ],
   immigrant: [
     (c) => `Something new drifts in from the dark beyond: ${c.name}, a ${c.role} kin to nothing here.`,
@@ -101,14 +116,11 @@ const T = {
   ],
   extinction: [
     (c) => `${c.name} is gone. It lasted ${c.life}, and at its height numbered ${c.peak}.`,
-    (c) => `The last of ${c.name} has gone dark. ${c.life} it drifted here; ${c.peak} at its peak.`,
+    (c) => `The last of ${c.name} has gone dark. For ${c.life} it drifted here; ${c.peak} at its peak.`,
     (c) => `I record, with some regret, the end of ${c.name}: ${c.life} in the water, never more than ${c.peak} at once.`,
-    (c) => `No more lights of ${c.name}'s colour. It endured ${c.life} and once numbered ${c.peak}.`,
+    (c) => `No more lights in the colour of ${c.name}. It endured ${c.life} and once numbered ${c.peak}.`,
     (c) => `${c.name} has passed out of the world, after ${c.life}. At its fullest it was ${c.peak} strong.`,
     (c) => `Extinct: ${c.name}. A ${c.role} that held on for ${c.life}, peaking at ${c.peak}.`,
-  ],
-  extinctionLife: [
-    (c) => cap(c.life),
   ],
   lastPredator: [
     (c) => `With ${c.name} goes the last hunter in the sea. ${c.lifeSentence} The grazers drift unafraid now; the water feels lighter, and lonelier.`,
@@ -212,15 +224,16 @@ export function createChronicle() {
       immigrantsPending: [],     // immigrant species awaiting an entry
       extBuf: [],                // species awaiting an extinction entry
       extLastAdd: 0,
-      extTimes: [],              // ticks of recent extinctions
+      extRecent: [],             // species extinct within the mass-extinction window
+      names: new Map(), nameCount: new Map(), namedUpTo: 0,
       fleeting: [],              // minor extinct species awaiting a footnote
       cata: 0, cataTick: 0, cataExt: [],
       blooms: 0,
-      popRecord: 0,
+      popRecord: 0, popMax: 0,
       genIdx: 0,
       predRule: null,            // last reported balance: true = predators lead
       balanceStreak: 0,
-      lastCrash: -Infinity, lastBoom: -Infinity, lastMass: -Infinity, lastQuiet: 0,
+      lastCrash: -Infinity, lastRecord: -Infinity, lastBoom: -Infinity, lastMass: -Infinity, lastQuiet: 0,
       dominant: null, dominantTick: -Infinity,
       firstPredatorSeen: false,
       firstSpeciationSeen: false,
@@ -278,16 +291,19 @@ export function createChronicle() {
       if (a && b) {
         const r = (k) => (b[k] ? a[k] / b[k] : 1);
         const cands = [
-          [r('size'), 'larger in body', 'smaller and more delicate'],
-          [r('speed'), 'swifter', 'slower, more deliberate'],
-          [r('sense'), 'keener of sense', 'half-blind by comparison'],
-          [r('glow'), 'brighter in its glow', 'dimmer, almost secretive'],
+          [r('size'), ['larger in body', 'heavier-bodied', 'grown broad and stately'], ['smaller and more delicate', 'slighter of build', 'diminutive beside its parent']],
+          [r('speed'), ['swifter', 'quicker in the water', 'built for the chase'], ['slower, more deliberate', 'a languid swimmer', 'unhurried']],
+          [r('sense'), ['keener of sense', 'sharper-eyed', 'alert to the faintest stir'], ['dim-sensed by comparison', 'nearly blind', 'less watchful']],
+          [r('glow'), ['brighter in its glow', 'lit like a lantern', 'gaudily luminous'], ['dimmer, almost secretive', 'shy of light', 'faintly lit']],
         ].filter(([v]) => Math.abs(v - 1) > 0.12).sort((x, y) => Math.abs(y[0] - 1) - Math.abs(x[0] - 1));
-        for (const [v, up, down] of cands.slice(0, notes.length ? 1 : 2)) notes.push(v > 1 ? up : down);
+        for (const [v, up, down] of cands.slice(0, notes.length ? 1 : 2)) {
+          const pool = v > 1 ? up : down;
+          notes.push(pool[hash(s.id, notes.length + 7) % pool.length]);
+        }
       }
     }
     if (!notes.length) return { traits: 'To my eye it differs only in small particulars.', traitsLower: 'differs only in small particulars.' };
-    const body = list(notes);
+    const body = notes.length === 2 && !notes[0].startsWith('it ') && hash(s.id, 3) % 2 ? `${notes[0]}, yet ${notes[1]}` : list(notes);
     const text = body.startsWith('it ') ? body : `It is ${body}`;
     return { traits: `${cap(text)}.`, traitsLower: `${text.startsWith('It is') ? 'is ' + body : body.replace(/^it /, '')}.` };
   }
@@ -299,8 +315,23 @@ export function createChronicle() {
     let text;
     if (kind === 'firstPredator') text = P(T.firstPredator, world)(ctx);
     else text = P(T.speciation, world)(ctx);
-    if (late) text += P(T.speciationLate, world)({ firstSeen: `Tide ${tideOf(s.bornTick)}`, count: s.count });
+    if (late) text += P(T.speciationLate, world)({ firstSeen: `Tide ${tideOf(s.bornTick)}`, count: num(s.count) });
     add(world, kind === 'firstPredator' ? 'speciation' : kind, text, { hue: s.hue, speciesId: s.id, title: kind === 'firstPredator' ? 'The first hunter' : undefined });
+  }
+
+  function writeSpeciationMany(world, arr) {
+    arr.sort((a, b) => b.peak - a.peak);
+    const parts = arr.slice(0, 4).map((s) => {
+      st.described.add(s.id);
+      const p = world.species.get(s.parentId);
+      return p ? `${sp(s)} (from ${sp(p)})` : sp(s);
+    });
+    if (arr.length > 4) parts.push(`${num(arr.length - 4)} others`);
+    for (const s of arr) st.described.add(s.id);
+    const parents = new Set(arr.map((s) => s.parentId));
+    const ctx = { N: Num(arr.length), n: num(arr.length), names: list(parts), oneParent: parents.size === 1 ? sp(world.species.get(arr[0].parentId)) : null };
+    const pool = ctx.oneParent ? T.radiation : T.speciationMany;
+    add(world, 'speciation', P(pool, world)(ctx), { hue: arr[0].hue, speciesId: arr[0].id });
   }
 
   function writeImmigrants(world) {
@@ -323,13 +354,12 @@ export function createChronicle() {
       else st.fleeting.push(s);
     }
     // Mass extinction: many lineages within one tide.
-    const recent = st.extTimes.filter((t) => world.tick - t <= MASS_WINDOW);
+    const recent = st.extRecent;
     if (recent.length >= MASS_COUNT && world.tick - st.lastMass > TIDE * 2) {
       st.lastMass = world.tick;
-      const all = [...notable, ...st.fleeting.filter((s) => world.tick - s.extinctTick <= MASS_WINDOW)];
+      const all = recent.slice().sort((a, b) => b.peak - a.peak);
       const shown = new Set(all.map((s) => s.id));
       st.fleeting = st.fleeting.filter((s) => !shown.has(s.id));
-      all.sort((a, b) => b.peak - a.peak);
       const n = recent.length;
       add(world, 'mass-extinction', P(T.mass, world)({ N: Num(n), n: num(n), names: listSpecies(all, 6) }),
         { hue: 350, title: 'A great dying', speciesId: all[0]?.id });
@@ -375,6 +405,16 @@ export function createChronicle() {
     if (!cur) return false;
     const pop = cur.population;
     const tick = world.tick;
+    if (world.creatures.length > st.popMax) st.popMax = world.creatures.length;
+    NAMES = st.names;
+    for (let id = st.namedUpTo + 1; id <= world.totals.speciesEver; id++) {
+      const s = world.species.get(id);
+      if (!s) continue;
+      const k = (st.nameCount.get(s.name) || 0) + 1;
+      st.nameCount.set(s.name, k);
+      st.names.set(id, k > 1 ? `${s.name} ${ROMAN[k] || k}` : s.name);
+      st.namedUpTo = id;
+    }
 
     // Balance between predators and grazers (needs a few consistent samples).
     const predLead = cur.predators > cur.grazers;
@@ -413,8 +453,8 @@ export function createChronicle() {
     }
     if (st.dominant !== null && top && top.count < pop * 0.4) st.dominant = null;
     // Population record (15% above the last recorded one).
-    if (pop >= 80 && pop > st.popRecord * 1.15) {
-      st.popRecord = pop;
+    if (pop >= 80 && pop >= st.popMax && pop > st.popRecord * 1.15 && tick > TIDE && tick - st.lastRecord > TIDE * 1.5 && tick - st.lastBoom > TIDE) {
+      st.popRecord = pop; st.lastRecord = tick;
       add(world, 'record', P(T.record, world)({ pop }), { hue: 175 });
       return true;
     }
@@ -474,7 +514,7 @@ export function createChronicle() {
             const s = world.species.get(e.speciesId);
             if (!s) break;
             st.watch.delete(s.id);
-            st.extTimes.push(tick);
+            st.extRecent.push(s);
             if (st.cata > 0 && tick - st.cataTick <= 2) { st.cataExt.push(s); break; }
             st.extBuf.push(s); st.extLastAdd = tick;
             break;
@@ -486,7 +526,7 @@ export function createChronicle() {
         }
       }
     }
-    st.extTimes = st.extTimes.filter((t) => tick - t <= MASS_WINDOW);
+    st.extRecent = st.extRecent.filter((s) => tick - s.extinctTick <= MASS_WINDOW);
     for (const s of world.species.values()) if (s.peak > st.maxPeak) st.maxPeak = s.peak;
 
     // 2. cataclysm aggregate (always written)
@@ -494,6 +534,7 @@ export function createChronicle() {
       const ext = st.cataExt.splice(0).sort((a, b) => b.peak - a.peak);
       const extTxt = ext.length ? ` ${ext.length === 1 ? 'One lineage was' : `${Num(ext.length)} lineages were`} lost with them: ${listSpecies(ext, 5)}.` : '';
       const n = st.cata; st.cata = 0;
+      st.lastCrash = tick; // the crash that follows is no separate news
       add(world, 'cataclysm', P(T.cataclysm, world)({ N: n < 13 ? Num(n) : String(n), n: num(n), ext: extTxt }), { hue: 15, title: 'Cataclysm' });
     }
 
@@ -501,16 +542,18 @@ export function createChronicle() {
     if (st.extBuf.length && (tick - st.extLastAdd >= EXT_SETTLE || st.extBuf.length >= 8)) flushExtinctions(world);
 
     // 4. watched new species that have taken hold (notable -> bypass rate limit, lightly spaced)
+    const established = [];
     for (const [id, born] of st.watch) {
       const s = world.species.get(id);
-      if (!s || s.extinctTick !== null) { st.watch.delete(id); continue; }
-      if (s.peak >= NOTABLE_PEAK) {
-        if (tick - st.lastEntryTick < 60) break;
-        st.watch.delete(id);
-        writeSpeciation(world, s, 'speciation', tick - born > TIDE * 0.5);
-        break;
-      }
-      if (tick - born > TIDE * 2) st.watch.delete(id);
+      if (!s || s.extinctTick !== null || tick - born > TIDE * 2) { st.watch.delete(id); continue; }
+      if (s.peak >= NOTABLE_PEAK) established.push(s);
+    }
+    if (established.length && tick - st.lastEntryTick >= 150) {
+      for (const s of established) st.watch.delete(s.id);
+      if (established.length === 1) {
+        const s = established[0];
+        writeSpeciation(world, s, 'speciation', tick - s.bornTick > TIDE * 0.5);
+      } else writeSpeciationMany(world, established);
     }
 
     // 5. immigrants: the first wave is news; later ones wait for a free slot

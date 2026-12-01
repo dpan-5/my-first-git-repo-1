@@ -181,6 +181,10 @@ button:disabled { cursor: default; }
 .icon-btn.primary.is-paused { color: var(--gold); border-color: rgba(255, 212, 121, 0.35); background: rgba(255, 212, 121, 0.08); }
 .icon-btn.sm { height: 26px; min-width: 26px; padding: 0 4px; border-radius: 7px; }
 .icon-btn.sm .ico { width: 15px; height: 15px; }
+.panel-btns { display: inline-flex; gap: 2px; }
+.panel-btn { padding: 0 9px; }
+.panel-btn.active { color: var(--accent); background: rgba(102, 232, 255, 0.1); border-color: var(--line-2); }
+.feed-item.k-power { border-color: rgba(255, 129, 151, .35); }
 .help-btn { font-family: var(--mono); font-size: 14px; font-weight: 500; }
 .btn-label { font-size: 12px; }
 
@@ -320,8 +324,8 @@ kbd {
   max-height: calc(100% - var(--top-h) - var(--gap) * 3);
   pointer-events: none;
 }
-.col-left { left: var(--gap); width: 340px; }
-.col-right { right: var(--gap); width: 300px; bottom: var(--gap); }
+.col-right { right: var(--gap); width: 320px; bottom: var(--gap); }
+.panel-chart { flex: none; }
 
 .panel {
   display: flex;
@@ -696,6 +700,10 @@ kbd {
 .start-hint { margin: 22px 0 0; font-size: 10.5px; letter-spacing: .12em; color: var(--ink-3); text-transform: uppercase; }
 
 /* ---------- medium widths: compact top bar ---------- */
+@media (max-width: 1499px) {
+  .panel-btn .btn-label { display: none; }
+  .panel-btn { padding: 0 8px; }
+}
 @media (max-width: 1180px) {
   .seg-label, .btn-label { display: none; }
   .seg-tool .seg-btn { padding: 0 8px; }
@@ -704,8 +712,7 @@ kbd {
 }
 @media (max-width: 960px) {
   .stat-fps { display: none; }
-  .col-left { width: 300px; }
-  .col-right { width: 270px; }
+  .col-right { width: 290px; }
 }
 
 /* ---------- narrow: two-row top bar + bottom sheet ---------- */
@@ -736,12 +743,23 @@ kbd {
   }
   .divider { display: none; }
   .help-btn, .help-btn + .popover { display: none; } /* keyboard shortcuts are moot on touch */
+  .controls { flex-wrap: wrap; row-gap: 6px; }
+  .panel-btns {
+    order: 10;
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .panel-btn { height: 30px; font-size: 11px; gap: 5px; padding: 0 4px; background: rgba(2, 8, 20, 0.35); border-color: var(--hair); }
+  .panel-btn .btn-label { display: inline; font-size: 11px; }
+  .panel-btn .ico { width: 15px; height: 15px; }
   .icon-btn { height: 32px; min-width: 32px; padding: 0 6px; }
   .seg-btn { height: 26px; padding: 0 6px; font-size: 11px; }
   .seg-tool .seg-btn { padding: 0 7px; }
-  .popover { position: fixed; top: 112px; left: 8px; right: 8px; width: auto; transform-origin: top center; }
+  .popover { position: fixed; top: 150px; left: 8px; right: 8px; width: auto; transform-origin: top center; }
 
-  .mode-pill { top: 116px; }
+  .mode-pill { top: 152px; }
 
   /* bottom sheet */
   .dock {

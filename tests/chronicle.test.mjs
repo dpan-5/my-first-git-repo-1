@@ -28,7 +28,7 @@ function checkEntries(entries, world) {
     for (const m of e.text.matchAll(/<i data-species="(\d+)">([^<]+)<\/i>/g)) {
       const s = world.species.get(+m[1]);
       assert.ok(s, `species ${m[1]} exists`);
-      assert.equal(m[2], s.name);
+      assert.ok(m[2] === s.name || m[2].startsWith(s.name + " "), `name ${m[2]}`);
     }
     if (e.speciesId != null) assert.ok(world.species.has(e.speciesId));
   }
@@ -95,7 +95,7 @@ test('sample journal (printed for review)', () => {
     const kinds = {};
     for (const e of chron.entries) kinds[e.kind] = (kinds[e.kind] || 0) + 1;
     lines.push(`--- seed ${seed}: ${chron.entries.length} entries over 8 tides ${JSON.stringify(kinds)}`);
-    for (const e of chron.entries.slice(0, seed === 11 ? 15 : 8)) lines.push(`[${e.era}] (${e.kind}) ${e.title ? e.title + ' / ' : ''}${strip(e.text)}`);
+    for (const e of chron.entries.slice(0, seed === 11 ? 15 : 40)) lines.push(`[${e.era}] (${e.kind}) ${e.title ? e.title + ' / ' : ''}${strip(e.text)}`);
   }
   console.log(lines.join('\n'));
 });
