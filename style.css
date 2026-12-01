@@ -728,11 +728,13 @@ kbd {
 
 /* ---------- tablet: two-row top bar ---------- */
 @media (min-width: 700px) and (max-width: 1023px) {
-  :root { --top-h: 98px; }
+  :root { --top-h: 101px; }
   .topbar { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; }
   .stats { flex: 1 1 auto; justify-content: flex-end; border-left: 0; }
   .controls { order: 3; flex: 1 1 100%; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--hair); }
   .stat-fps { display: flex; }
+  .controls { gap: 4px; }
+  .divider { margin: 0 2px; }
 }
 
 /* ---------- narrow: two-row top bar + bottom sheet ---------- */
@@ -881,3 +883,6 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* save/load live in the Ocean popover when the bar gets tight */
+@media (max-width: 860px) { .io-btn { display: none; } }

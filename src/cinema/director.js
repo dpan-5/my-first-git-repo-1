@@ -185,7 +185,7 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
         if (d > HUNT_RANGE || d < 1) continue;
         if ((dx * hx + dy * hy) / d < HUNT_COS) continue;
         if (isKin(p, q)) continue;
-        const s = 3 + (1 - d / HUNT_RANGE) * 1.5 + p.diet + Math.min(p.kills, 6) * 0.1;
+        const s = 2.2 + (1 - d / HUNT_RANGE) + (p.diet - 0.5) + Math.min(p.kills, 6) * 0.06;
         if (s > huntScore) { huntScore = s; hunt = { p, q }; }
       }
     }
@@ -240,13 +240,15 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     const list = candidates();
     if (!list.length) { shot = null; return; }
     let best = null, bestScore = -1;
-    const lastKind = recentKinds[recentKinds.length - 1];
+    const fam = (k) => (k === 'strike' ? 'hunt' : k);
+    const kinds = recentKinds.map(fam);
+    const lastKind = kinds[kinds.length - 1];
     for (const c of list) {
       let s = c.score * rand(0.75, 1.25);
       if (c.subjectId != null && recentSubjects.includes(c.subjectId)) s *= 0.12;
       if (shot && c.subjectId != null && c.subjectId === shot.subjectId) s *= 0.05;
-      if (c.kind === lastKind) s *= 0.3;
-      else if (recentKinds.includes(c.kind)) s *= 0.7;
+      if (fam(c.kind) === lastKind) s *= 0.3;
+      else if (kinds.includes(fam(c.kind))) s *= 0.6;
       if (s > bestScore) { bestScore = s; best = c; }
     }
     if (best.interest) { const i = interests.indexOf(best.interest); if (i >= 0) interests.splice(i, 1); }
@@ -331,7 +333,8 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     }
 
     if (subjectDied) {
-      if (killerId == null || !cutToKiller(killerId, victim)) nextShot();
+      // One dramatic cut per chain — don't ricochet from killer to killer.
+      if (killerId == null || shot.kind === 'strike' || !cutToKiller(killerId, victim)) nextShot();
     } else if (!shot) {
       nextShot();
     } else {

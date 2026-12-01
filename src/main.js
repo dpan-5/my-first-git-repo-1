@@ -6,6 +6,7 @@ import { createUI } from './ui/ui.js';
 import { createTreeView } from './lineage/tree.js';
 import { createControls } from './controls/controls.js';
 import { createFieldGuide } from './fieldguide/fieldguide.js';
+import { saveToFile, loadFromFile, autosave, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
 
 const params = new URLSearchParams(location.search);
 const initialSeed = params.has('seed') ? (parseInt(params.get('seed'), 10) || 1) : (Math.random() * 1e9) | 0;
@@ -34,6 +35,9 @@ const ui = createUI({
   onTogglePause() { state.paused = !state.paused; },
   onSpeed(n) { state.speed = n; },
   onReset(seed) { reset(seed); },
+  onResume() { resume(); },
+  onSave() { save(); },
+  onLoad() { load(); },
   onToggleAudio() {
     if (!audio.started) audio.start().catch(() => {});
     else audio.setEnabled(!audio.enabled);
@@ -78,7 +82,12 @@ const panels = {
 };
 
 function reset(seed) {
-  state.world = createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 });
+  swapWorld(createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 }));
+}
+
+function swapWorld(w) {
+  state.world = w;
+  acc = 0;
   select(null);
   setFollow(null);
   ui.setWorld(state.world);
@@ -137,6 +146,41 @@ window.addEventListener('keydown', (e) => {
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (k === 'g') { guide.toggle(selectedSpeciesId()); e.preventDefault(); }
   if (e.key === 'Escape') { if (tree.visible) tree.hide(); else { select(null); setFollow(null); } }
+});
+
+// ---- persistence
+function notify(label) {
+  ui.handleEvents?.([{ type: 'power', name: 'system', label, x: 0, y: 0, hue: 180 }], state.world);
+}
+async function save() {
+  try { const name = await saveToFile(state.world); notify(`Saved ${name || 'dive'}`); } catch (err) { notify(`Save failed: ${err.message}`); }
+}
+async function load() {
+  try { const w = await loadFromFile(); if (w) { swapWorld(w); notify(`Loaded dive · seed ${w.seed} · tick ${w.tick}`); } }
+  catch (err) { notify(err.message); }
+}
+async function resume() {
+  state.started = true;
+  audio.start().catch(() => {});
+  const w = await loadAutosave().catch(() => null);
+  if (w) swapWorld(w); else clearAutosave();
+}
+let lastAutosaveTick = -1;
+function doAutosave() {
+  if (!state.started || state.world.tick === lastAutosaveTick) return;
+  lastAutosaveTick = state.world.tick;
+  autosave(state.world);
+}
+setInterval(doAutosave, 30000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) doAutosave(); });
+window.addEventListener('pagehide', doAutosave);
+try { ui.setResumeInfo?.(autosaveInfo()); } catch { /* storage unavailable */ }
+
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return;
+  const k = e.key.toLowerCase();
+  if (k === 's') { e.preventDefault(); save(); }
+  if (k === 'o') { e.preventDefault(); load(); }
 });
 
 // ---- main loop
