@@ -52,7 +52,7 @@ const CSS = `
 .ld-ctl.ld-ctl-collapsed .ld-ctl-head{border-bottom-color:transparent}
 .ld-ctl.ld-ctl-collapsed .ld-ctl-body{display:none}
 .ld-ctl-body{overflow-y:auto;overscroll-behavior:contain;padding:0 16px 16px;scrollbar-width:thin;scrollbar-color:var(--rule-2,#2A3A47) transparent}
-.ld-ctl-body::-webkit-scrollbar{width:6px}.ld-ctl-body::-webkit-scrollbar-thumb{background:var(--rule-2,#2A3A47);border-radius:3px}
+.ld-ctl-body::-webkit-scrollbar{width:6px}.ld-ctl-body::-webkit-scrollbar-thumb{background:var(--rule-2,#2A3A47);border-radius:var(--r-1,2px)}
 .ld-ctl-sec{font-size:12.5px;font-weight:600;color:var(--ink-2,#84929A);margin:20px 0 8px}
 .ld-ctl-sec:first-child{margin-top:16px}
 .ld-ctl-preset{display:flex;gap:8px;align-items:center}
@@ -68,9 +68,9 @@ const CSS = `
 .ld-ctl-val.ld-ctl-off{color:var(--ink-3,#4E5C65)}
 .ld-ctl-hint{font-size:12.5px;line-height:1.35;color:var(--ink-2,#84929A)}
 .ld-ctl-range{--p:50%;-webkit-appearance:none;appearance:none;width:100%;height:18px;margin:2px 0 0;background:transparent;cursor:pointer;outline:none;touch-action:pan-y}
-.ld-ctl-range::-webkit-slider-runnable-track{height:2px;border-radius:1px;background:linear-gradient(90deg,var(--ink-2,#84929A) var(--p),var(--rule-2,#2A3A47) var(--p))}
-.ld-ctl-range::-moz-range-track{height:2px;border-radius:1px;background:var(--rule-2,#2A3A47)}
-.ld-ctl-range::-moz-range-progress{height:2px;border-radius:1px;background:var(--ink-2,#84929A)}
+.ld-ctl-range::-webkit-slider-runnable-track{height:2px;border-radius:var(--r-1,2px);background:linear-gradient(90deg,var(--ink-2,#84929A) var(--p),var(--rule-2,#2A3A47) var(--p))}
+.ld-ctl-range::-moz-range-track{height:2px;border-radius:var(--r-1,2px);background:var(--rule-2,#2A3A47)}
+.ld-ctl-range::-moz-range-progress{height:2px;border-radius:var(--r-1,2px);background:var(--ink-2,#84929A)}
 .ld-ctl-range::-webkit-slider-thumb{-webkit-appearance:none;width:6px;height:14px;margin-top:-6px;border-radius:var(--r-1,2px);background:var(--accent,#E3A857);border:0}
 .ld-ctl-range::-moz-range-thumb{width:6px;height:14px;border-radius:var(--r-1,2px);background:var(--accent,#E3A857);border:0}
 .ld-ctl-range:focus-visible::-webkit-slider-thumb{outline:2px solid var(--accent,#E3A857);outline-offset:2px}

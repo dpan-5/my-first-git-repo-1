@@ -115,7 +115,7 @@ const CSS = `
 .ld-tour-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2, #84929A); }
 .ld-tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
 .ld-tour-dots { display: flex; gap: 4px; flex: 1; }
-.ld-tour-dot { width: 10px; height: 2px; border-radius: 1px; background: var(--rule-2, #2A3A47); }
+.ld-tour-dot { width: 10px; height: 2px; border-radius: var(--r-1, 2px); background: var(--rule-2, #2A3A47); }
 .ld-tour-dot.is-done { background: var(--ink-3, #4E5C65); }
 .ld-tour-dot.is-cur { background: var(--accent, #E3A857); }
 .ld-tour-btn { height: 30px; padding: 0 12px; border-radius: var(--r-1, 2px); font: 500 14px/1 var(--font-ui, system-ui, sans-serif);

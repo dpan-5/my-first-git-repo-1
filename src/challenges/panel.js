@@ -58,7 +58,7 @@ const CSS = `
 .ld-chal-desc{margin-top:1px;font-size:12.5px;line-height:1.35;color:var(--ink-2,#84929A)}
 .ld-chal-secret .ld-chal-desc{font-style:italic;color:var(--ink-3,#4E5C65)}
 .ld-chal-meta{margin-top:2px;font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ink-2,#84929A)}
-.ld-chal-bar{position:relative;height:2px;margin-top:6px;max-width:240px;border-radius:1px;background:var(--rule-2,#2A3A47);overflow:hidden}
+.ld-chal-bar{position:relative;height:2px;margin-top:6px;max-width:240px;border-radius:var(--r-1,2px);background:var(--rule-2,#2A3A47);overflow:hidden}
 .ld-chal-bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--ink-2,#84929A);transition:width .4s cubic-bezier(.2,.7,.2,1)}
 .ld-chal-secret .ld-chal-bar{display:none}
 .ld-chal-meta.ld-chal-fail{color:var(--alarm,#D4634F);white-space:normal}

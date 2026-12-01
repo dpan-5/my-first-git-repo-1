@@ -34,7 +34,7 @@ const CSS = `
   scrollbar-width:thin;scrollbar-color:var(--rule-2,#2A3A47) transparent}
 .ld-chron-empty{padding:24px 16px;color:var(--ink-2,#84929A);font-style:italic}
 .ld-chron-entry{position:relative;padding:14px 16px 14px 20px;border-bottom:1px solid var(--rule,#1F2C37)}
-.ld-chron-dot{position:absolute;left:8px;top:16px;bottom:16px;width:2px;border-radius:1px;background:var(--h);opacity:.7}
+.ld-chron-dot{position:absolute;left:8px;top:16px;bottom:16px;width:2px;border-radius:var(--r-1,2px);background:var(--h);opacity:.7}
 .ld-chron-date{font:12.5px/1.2 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);font-variant-numeric:tabular-nums;color:var(--ink-2,#84929A)}
 .ld-chron-etitle{margin:4px 0 0;font:italic 400 18px/1.25 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8)}
 .ld-chron-text{margin:4px 0 0;color:var(--ink,#CDD5D8)}

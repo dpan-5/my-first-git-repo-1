@@ -46,7 +46,7 @@ body{--ld-lens-h:40px}
 .ld-lens-name{flex:none;font-weight:600;color:var(--ink,#CDD5D8);margin-right:4px}
 .ld-lens-lo,.ld-lens-hi{flex:none;font-size:12.5px;color:var(--ink-2,#84929A)}
 .ld-lens-lo b,.ld-lens-hi b{font-weight:400;color:var(--ink-2,#84929A)}
-.ld-lens-bar{flex:1;min-width:90px;max-width:260px;height:4px;border-radius:1px}
+.ld-lens-bar{flex:1;min-width:90px;max-width:260px;height:4px;border-radius:var(--r-1,2px)}
 .ld-lens-note{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2,#84929A)}
 .ld-lens-note em{font:italic 400 14px/1 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8)}
 .ld-lens-sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 10px;vertical-align:0;background:hsl(var(--h,190),70%,58%)}

@@ -480,7 +480,7 @@ body.ld-chron-open .col-right { transform: translateX(calc(-360px - var(--gap)))
 .chart { display: block; width: 100%; height: 132px; }
 .legend { display: flex; gap: 12px; font-size: 12px; color: var(--ink-2); }
 .lg { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.lg i { display: inline-block; width: 10px; height: 2px; border-radius: 1px; }
+.lg i { display: inline-block; width: 10px; height: 2px; border-radius: var(--r-1); }
 .lg-pop i { height: 2px; width: 10px; border-radius: 0; background: var(--ink); }
 .lg-pop .mono { color: var(--ink); }
 .lg-food i { background: repeating-linear-gradient(90deg, rgba(190, 245, 225, .8) 0 3px, transparent 3px 5px); }
@@ -496,7 +496,7 @@ body.ld-chron-open .col-right { transform: translateX(calc(-360px - var(--gap)))
 .tr-split-body { display: none; }
 .tip-sub { color: var(--ink-3); margin-bottom: 1px; }
 .panel.collapsed .chart-mode-head .seg-btn:not(.active) { display: none; }
-.seg-mini { padding: 1px; gap: 1px; border-radius: 8px; }
+.seg-mini { padding: 1px; gap: 1px; border-radius: var(--r-1); }
 .seg-mini { border: 0; gap: 12px; }
 .seg-mini .seg-btn {
   height: 26px; padding: 0; border-radius: 0; border: 0;
@@ -515,7 +515,7 @@ body.ld-chron-open .col-right { transform: translateX(calc(-360px - var(--gap)))
   font: 12px var(--font-ui); color: var(--ink-2); cursor: pointer;
   transition: color .15s, opacity .15s;
 }
-.tr-lg i { width: 10px; height: 2px; border-radius: 1px; background: var(--c); }
+.tr-lg i { width: 10px; height: 2px; border-radius: var(--r-1); background: var(--c); }
 .tr-lg:hover { color: var(--ink); }
 .tr-lg.off { color: var(--ink-3); opacity: .5; text-decoration: line-through; }
 .tr-lg.off i { background: transparent; box-shadow: inset 0 0 0 1px var(--c); height: 4px; }
@@ -941,10 +941,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
     margin: 0 var(--gap);
     margin-bottom: calc(var(--gap) + var(--safe-b));
     background: var(--ld-panel-bg);
-    -webkit-backdrop-filter: var(--ld-panel-blur);
-    backdrop-filter: var(--ld-panel-blur);
     border: var(--ld-panel-border);
-    border-radius: 16px;
     box-shadow: none;
     border-radius: var(--r-2);
     overflow: hidden;
@@ -992,8 +989,6 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
     animation: none;
     overflow: visible;
   }
@@ -1055,7 +1050,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .panel-btn { padding: 0 1px; }
 }
 @media (max-width: 380px) {
-  .panel-btn .btn-short { font-size: 10.5px; }
+  .panel-btn .btn-short { font-size: 11px; }
   .stat { padding: 0 6px; }
   .seg-btn { font-size: 11px; }
 }
