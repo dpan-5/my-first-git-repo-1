@@ -14,24 +14,25 @@ const COLLAPSE_LEVELS = [3, 6, 12, 25, 50];
 const CSS = `
 .ld-tree-root{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
   padding:max(12px,3vh) max(12px,3vw);background:rgba(1,6,12,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-  opacity:0;pointer-events:none;transition:opacity .25s ease;font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#cfeff0}
-.ld-tree-root.ld-tree-open{opacity:1;pointer-events:auto}
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;font:13px/1.35 var(--font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);color:#cfeff0}
+.ld-tree-root.ld-tree-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease}
 .ld-tree-panel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:1600px;min-height:0;
-  background:linear-gradient(180deg,rgba(8,26,38,.86),rgba(3,12,20,.9));border:1px solid rgba(90,230,220,.22);border-radius:14px;
-  box-shadow:0 0 0 1px rgba(0,0,0,.4),0 20px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(140,255,240,.08),0 0 40px rgba(40,200,190,.08);
+  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:var(--r,14px);
+  backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));-webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
+  box-shadow:var(--ld-panel-shadow,0 20px 80px rgba(0,0,0,.6));
   overflow:hidden;transform:translateY(8px) scale(.985);transition:transform .25s ease}
 .ld-tree-open .ld-tree-panel{transform:none}
 .ld-tree-panel:focus{outline:none}
-.ld-tree-header{display:flex;align-items:center;gap:14px;padding:12px 14px 10px 18px;border-bottom:1px solid rgba(90,230,220,.14)}
-.ld-tree-title{margin:0;font-size:15px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#bffcf4;
-  text-shadow:0 0 12px rgba(80,240,220,.45);white-space:nowrap}
+.ld-tree-header{display:flex;align-items:center;gap:14px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;border-bottom:1px solid rgba(130,222,255,.10)}
+.ld-tree-title{margin:0;display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2,#9db8cb);white-space:nowrap}
+.ld-tree-title::before{content:"";width:7px;height:7px;border-radius:50%;background:#7ff7e6;box-shadow:0 0 10px rgba(110,250,230,.8)}
 .ld-tree-stats{flex:1;min-width:0;color:rgba(170,225,225,.7);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .ld-tree-stats b{color:#dffdfa;font-weight:600}
-.ld-tree-btn{appearance:none;border:1px solid rgba(90,230,220,.28);background:rgba(20,60,70,.35);color:#bff6f0;border-radius:8px;
-  height:30px;min-width:30px;padding:0 10px;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}
-.ld-tree-btn:hover{background:rgba(40,110,115,.45);border-color:rgba(120,255,240,.55);box-shadow:0 0 12px rgba(80,240,220,.25)}
-.ld-tree-btn:focus-visible{outline:2px solid rgba(120,255,240,.7);outline-offset:1px}
-.ld-tree-close{font-size:18px;line-height:1;padding:0}
+.ld-tree-btn{appearance:none;border:1px solid var(--line-2,rgba(130,222,255,.26));background:rgba(130,222,255,.06);color:var(--ink-2,#9db8cb);border-radius:var(--r-sm,9px);
+  height:var(--ld-close,32px);min-width:var(--ld-close,32px);padding:0 12px;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.ld-tree-btn:hover{background:rgba(130,222,255,.14);border-color:rgba(130,222,255,.45);color:#def1fb}
+.ld-tree-btn:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
+.ld-tree-close{width:var(--ld-close,32px);font:18px/1 system-ui,sans-serif;padding:0}
 .ld-tree-stage{position:relative;flex:1;min-height:0;overflow:hidden}
 .ld-tree-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .ld-tree-canvas.ld-tree-dragging{cursor:grabbing}
@@ -130,6 +131,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', 'Tree of Life');
   root.setAttribute('aria-hidden', 'true');
+  root.inert = true;
   const panel = el('div', 'ld-tree-panel');
   panel.tabIndex = -1;
   const header = el('div', 'ld-tree-header');
@@ -139,6 +141,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   const fitBtn = el('button', 'ld-tree-btn', 'Fit');
   fitBtn.type = 'button';
   fitBtn.title = 'Fit whole history (double-click)';
+  fitBtn.setAttribute('aria-label', 'Fit whole history');
   const closeBtn = el('button', 'ld-tree-btn ld-tree-close', '&times;');
   closeBtn.type = 'button';
   closeBtn.title = 'Close (Esc)';
@@ -761,6 +764,17 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   }
   function onKey(e) {
     if (!visible) return;
+    if (e.key === 'Tab') {
+      // loose focus trap: keep Tab inside the dialog
+      const f = [...root.querySelectorAll('button')];
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (!root.contains(document.activeElement) || (e.shiftKey ? i <= 0 : i === f.length - 1)) {
+        e.preventDefault();
+        f[e.shiftKey ? f.length - 1 : 0].focus();
+      }
+      return;
+    }
     if (e.key === 'Escape') {
       e.stopPropagation();
       e.preventDefault();
@@ -783,6 +797,11 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   // keep keystrokes / wheel inside the modal from reaching the sim
   root.addEventListener('wheel', (e) => e.stopPropagation());
   window.addEventListener('keydown', onKey, true);
+  // Layout convention (see style.css header): announce opening; on compact screens yield to other panels.
+  const COMPACT = matchMedia('(max-width: 1199px)');
+  const onPanelOpen = (e) => { if (e.detail !== 'tree' && e.detail !== 'inspector' && visible && COMPACT.matches) hide(); };
+  window.addEventListener('ld:panel-open', onPanelOpen);
+  let lastFocus = null;
 
   // ---------- public API ----------
   function update(w) {
@@ -797,8 +816,11 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   function show() {
     if (visible || destroyed) return;
     visible = true;
+    lastFocus = document.activeElement;
     root.classList.add('ld-tree-open');
     root.setAttribute('aria-hidden', 'false');
+    root.inert = false;
+    window.dispatchEvent(new CustomEvent('ld:panel-open', { detail: 'tree' }));
     resize();
     relayout();
     if (nowShown === 0 || nowShown > nowTick) nowShown = nowTick;
@@ -814,6 +836,9 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
     visible = false;
     root.classList.remove('ld-tree-open');
     root.setAttribute('aria-hidden', 'true');
+    root.inert = true;
+    if (lastFocus && lastFocus.isConnected && lastFocus.focus) lastFocus.focus({ preventScroll: true });
+    lastFocus = null;
     showTip(null);
     hoverId = null;
     if (raf) cancelAnimationFrame(raf);
@@ -829,6 +854,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
     destroyed = true;
     ro?.disconnect();
     window.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('ld:panel-open', onPanelOpen);
     root.remove();
     releaseStyle();
   }

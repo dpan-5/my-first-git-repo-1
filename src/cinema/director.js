@@ -20,7 +20,7 @@ const HUNT_RANGE = 120;
 const HUNT_COS = Math.cos(Math.PI / 3);   // "ahead" = within ±60° of heading
 
 const STYLE = `
-.ld-cine-root{position:fixed;inset:0;pointer-events:none;z-index:950;overflow:hidden;
+.ld-cine-root{position:fixed;inset:0;pointer-events:none;z-index:950;/* above HUD (10) + side panels (40), below modals (1000) */overflow:hidden;
   font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif}
 .ld-cine-bar{position:absolute;left:0;right:0;height:7vh;background:#000;
   transition:transform 1.3s cubic-bezier(.65,0,.25,1)}
@@ -39,16 +39,17 @@ const STYLE = `
 .ld-cine-line{font-style:italic;font-size:clamp(17px,2.3vw,30px);line-height:1.25;font-weight:400;max-width:34em}
 .ld-cine-line i{font-style:normal;color:#fff;letter-spacing:.01em}
 .ld-cine-line .ld-cine-dot{opacity:.55;padding:0 .25em;font-style:normal}
-.ld-cine-hint{position:absolute;top:calc(7vh + 12px);right:max(16px,2vw);
+.ld-cine-hint{position:absolute;top:calc(7vh + 12px);right:max(16px,2vw);max-width:calc(100% - 32px);
   font:500 11px/1.2 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.14em;
   color:rgba(230,240,255,.85);background:rgba(0,0,0,.35);padding:6px 10px;border-radius:999px;
   opacity:0;transition:opacity .8s ease}
 .ld-cine-hint.show{opacity:1}
 .ld-cine-hint b{color:#ff5468;font-weight:400;animation:ld-cine-rec 1.6s ease-in-out infinite}
 @keyframes ld-cine-rec{50%{opacity:.25}}
-body.ld-cinema-on .topbar,body.ld-cinema-on .panel,body.ld-cinema-on [class*="ld-ctl-"],body.ld-cinema-on [class*="ld-chron-"]{
+body.ld-cinema-on .topbar,body.ld-cinema-on .panel,body.ld-cinema-on .ld-ctl,body.ld-cinema-on .ld-chron{
   opacity:0!important;pointer-events:none!important;transition:opacity .8s ease!important}
-@media (prefers-reduced-motion:reduce){.ld-cine-bar,.ld-cine-cap{transition-duration:.01s}}
+@media (max-width:699px){.ld-cine-hint{font-size:10px;letter-spacing:.1em}.ld-cine-cap{bottom:calc(7vh + 18px)}}
+@media (prefers-reduced-motion:reduce){.ld-cine-bar,.ld-cine-cap{transition-duration:.01s;filter:none}.ld-cine-hint b{animation:none}}
 `;
 
 export function createDirector({ renderer, overlayParent = document.body, canvas = null } = {}) {
@@ -355,6 +356,9 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     if (e.key === 'c' || e.key === 'C') return;
     if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
     stop();
+    // The key only exits cinema; don't also pause/deselect/etc.
+    e.preventDefault();
+    e.stopImmediatePropagation();
   }
 
   function start() {

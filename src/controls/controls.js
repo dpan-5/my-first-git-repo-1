@@ -35,20 +35,23 @@ const ICONS = {
 
 const CSS = `
 .ld-ctl{--ld-ctl-teal:#4ff0d8;--ld-ctl-teal-dim:rgba(79,240,216,.22);--ld-ctl-hair:rgba(110,255,230,.16);--ld-ctl-text:#d6f4f0;--ld-ctl-mute:rgba(190,230,226,.58);--ld-ctl-bg:rgba(6,18,28,.72);--ld-ctl-red:#ff5a7a;--ld-ctl-ice:#9fd8ff;
-  position:fixed;left:14px;top:68px;width:300px;max-height:calc(100vh - 84px);z-index:30;display:flex;flex-direction:column;
-  color:var(--ld-ctl-text);font:13px/1.35 'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
-  background:linear-gradient(180deg,rgba(14,36,48,.74),var(--ld-ctl-bg));
-  backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%);
-  border:1px solid var(--ld-ctl-hair);border-radius:14px;
-  box-shadow:0 18px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(160,255,240,.08),0 0 0 1px rgba(0,0,0,.25);
+  position:fixed;left:var(--ld-gap,12px);top:var(--ld-top,80px);width:300px;max-height:calc(100% - var(--ld-top,80px) - var(--ld-gap,12px));z-index:40;display:flex;flex-direction:column;
+  color:var(--ld-ctl-text);font:13px/1.35 var(--font,'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif);
+  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));
+  backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));-webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
+  border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:var(--r,14px);
+  box-shadow:var(--ld-panel-shadow,0 18px 50px -18px rgba(0,0,0,.75));
   transition:opacity .22s ease,transform .22s ease;user-select:none;-webkit-user-select:none;box-sizing:border-box}
 .ld-ctl *,.ld-ctl *::before,.ld-ctl *::after{box-sizing:border-box}
 .ld-ctl[hidden]{display:flex!important;opacity:0;transform:translateX(-12px);pointer-events:none;visibility:hidden;transition:opacity .2s,transform .2s,visibility 0s .2s}
-.ld-ctl-head{display:flex;align-items:center;gap:10px;padding:11px 10px 11px 14px;border-bottom:1px solid var(--ld-ctl-hair);cursor:pointer}
+.ld-ctl-head{display:flex;align-items:center;gap:6px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;border-bottom:1px solid rgba(130,222,255,.10);cursor:pointer}
 .ld-ctl-dot{width:7px;height:7px;border-radius:50%;background:var(--ld-ctl-teal);box-shadow:0 0 10px var(--ld-ctl-teal),0 0 2px #fff;flex:none}
-.ld-ctl-title{font-weight:600;letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;flex:1}
-.ld-ctl-iconbtn{appearance:none;border:0;background:transparent;color:var(--ld-ctl-mute);width:28px;height:28px;border-radius:8px;display:grid;place-items:center;cursor:pointer;transition:color .15s,background .15s,transform .25s}
-.ld-ctl-iconbtn:hover{color:var(--ld-ctl-teal);background:rgba(79,240,216,.08)}
+.ld-ctl-title{font-weight:600;letter-spacing:.16em;text-transform:uppercase;font-size:11.5px;flex:1;margin-left:4px;color:var(--ink-2,#9db8cb)}
+.ld-ctl-iconbtn{appearance:none;flex:none;border:1px solid transparent;background:transparent;color:var(--ink-2,#9db8cb);width:var(--ld-close,32px);height:var(--ld-close,32px);padding:0;border-radius:var(--r-sm,9px);display:grid;place-items:center;cursor:pointer;transition:color .15s,background .15s,border-color .15s,transform .25s}
+.ld-ctl-iconbtn:hover{color:#def1fb;background:rgba(130,222,255,.10)}
+.ld-ctl-iconbtn:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
+.ld-ctl-close{border-color:var(--line-2,rgba(130,222,255,.26));background:rgba(130,222,255,.06);font:18px/1 system-ui,sans-serif}
+.ld-ctl-close:hover{border-color:rgba(130,222,255,.45);background:rgba(130,222,255,.14)}
 .ld-ctl.ld-ctl-collapsed .ld-ctl-collapse{transform:rotate(-90deg)}
 .ld-ctl.ld-ctl-collapsed .ld-ctl-head{border-bottom-color:transparent}
 .ld-ctl.ld-ctl-collapsed .ld-ctl-body{display:none}
@@ -111,7 +114,12 @@ const CSS = `
 .ld-ctl-status.ld-ctl-fade{opacity:0}
 .ld-ctl-grip{display:none}
 @media (max-width:699px){
-  .ld-ctl{left:0;right:0;top:auto;bottom:0;width:auto;max-height:62vh;border-radius:18px 18px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+  .ld-ctl{left:0;right:0;top:auto;bottom:0;width:auto;max-height:min(62vh,calc(100% - var(--ld-top,150px)));border-radius:16px 16px 0 0;border-bottom:0;padding-bottom:env(safe-area-inset-bottom)}
+  .ld-ctl-select{min-height:40px}
+  .ld-ctl-range{height:32px}
+  .ld-ctl-restore{min-height:40px}
+  .ld-ctl-toggle{min-height:44px}
+  .ld-ctl-power{min-height:48px}
   .ld-ctl[hidden]{transform:translateY(24px)}
   .ld-ctl-head{position:relative;padding-top:16px}
   .ld-ctl-grip{display:block;position:absolute;top:6px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:2px;background:rgba(160,230,224,.28)}
@@ -147,6 +155,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
   root.className = 'ld-ctl';
   root.setAttribute('aria-label', 'Environment controls');
   root.hidden = true;
+  root.inert = true;
 
   root.innerHTML = `
     <header class="ld-ctl-head" title="Collapse / expand">
@@ -154,6 +163,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
       <span class="ld-ctl-dot"></span>
       <span class="ld-ctl-title">Environment</span>
       <button type="button" class="ld-ctl-iconbtn ld-ctl-collapse" aria-label="Collapse panel" aria-expanded="true">${ICONS.chevron}</button>
+      <button type="button" class="ld-ctl-iconbtn ld-ctl-close" aria-label="Close environment panel" title="Close (E)">&times;</button>
     </header>
     <div class="ld-ctl-body">
       <div class="ld-ctl-sec">Preset</div>
@@ -293,13 +303,27 @@ export function createControls(container, { getWorld, onPower } = {}) {
     collapseBtn.setAttribute('aria-label', c ? 'Expand panel' : 'Collapse panel');
     try { localStorage.setItem('ld-ctl-collapsed', c ? '1' : '0'); } catch { /* ignore */ }
   }
+  $('.ld-ctl-close').addEventListener('click', (e) => { e.stopPropagation(); api.hide(); });
+  // Layout convention (see style.css header): announce opening, yield to other panels on compact
+  // screens (except 'inspector', which only claims the right-hand slot), mirror as body.ld-ctl-open.
+  const COMPACT = matchMedia('(max-width: 1199px)');
+  window.addEventListener('ld:panel-open', (e) => {
+    if (e.detail !== 'controls' && e.detail !== 'inspector' && !root.hidden && COMPACT.matches) api.hide();
+  });
   $('.ld-ctl-head').addEventListener('click', () => setCollapsed(!root.classList.contains('ld-ctl-collapsed')));
   try { if (localStorage.getItem('ld-ctl-collapsed') === '1') setCollapsed(true); } catch { /* ignore */ }
 
   // Keep keys typed into panel widgets from reaching global shortcuts (Space = pause, digits = speed).
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { e.target.blur?.(); return; }
-    if (e.target.matches('input,select,button')) e.stopPropagation();
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // let Ctrl+S etc. through
+    const t = e.target;
+    const isRange = t.matches('input[type=range]');
+    const navKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+    if ((isRange && navKeys.includes(e.key)) || (t.matches('select') && navKeys.includes(e.key))) { e.stopPropagation(); return; }
+    // Anything else: hand focus back to the page so global shortcuts work and
+    // Space/Enter don't re-trigger the last clicked power button.
+    if (t.matches('input,select,button')) { t.blur(); }
   });
 
   // ---------------------------------------------------------------- feedback
@@ -408,8 +432,17 @@ export function createControls(container, { getWorld, onPower } = {}) {
   // ---------------------------------------------------------------- api
   const api = {
     get visible() { return !root.hidden; },
-    show() { root.hidden = false; sync(true); },
-    hide() { root.hidden = true; },
+    show() {
+      const was = root.hidden;
+      root.hidden = false; root.inert = false; sync(true);
+      document.body.classList.add('ld-ctl-open');
+      if (was) window.dispatchEvent(new CustomEvent('ld:panel-open', { detail: 'controls' }));
+    },
+    hide() {
+      if (root.contains(document.activeElement)) document.activeElement.blur();
+      root.hidden = true; root.inert = true;
+      document.body.classList.remove('ld-ctl-open');
+    },
     toggle() { if (root.hidden) api.show(); else api.hide(); return !root.hidden; },
     update(w) {
       w = w || world();
@@ -427,7 +460,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
       sync();
     },
     collapse(c = true) { setCollapsed(c); },
-    destroy() { endIce(false); root.remove(); },
+    destroy() { endIce(false); document.body.classList.remove('ld-ctl-open'); root.remove(); },
     el: root,
   };
   sync(true);

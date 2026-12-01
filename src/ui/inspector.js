@@ -9,7 +9,7 @@ const AXES = ['SPD', 'SNS', 'SIZE', 'DIET', 'GLOW', 'NRG'];
 export function createInspector({ onFollow, onClose, onSelectSpecies }) {
   const swatch = el('span', { class: 'swatch swatch-lg' });
   const spName = el('button', { class: 'insp-species', title: 'Highlight this species' });
-  const closeBtn = el('button', { class: 'icon-btn sm', 'aria-label': 'Deselect (Esc)', title: 'Deselect (Esc)', html: icon('close') });
+  const closeBtn = el('button', { class: 'icon-btn ld-close insp-close', 'aria-label': 'Deselect (Esc)', title: 'Deselect (Esc)', html: icon('close') });
   const idLine = el('div', { class: 'insp-sub mono' });
   const status = el('div', { class: 'insp-status' });
 

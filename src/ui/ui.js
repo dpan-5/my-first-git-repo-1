@@ -37,6 +37,8 @@ const SPEEDS = [0.5, 1, 2, 4, 8];
 const TICK_DT = 1 / 30; // mirrors sim TICK_DT (UI must not import sim)
 const GEN_MILESTONES = [10, 25, 50, 100, 150, 200, 300, 400, 500, 750, 1000, 1500, 2000, 3000, 5000];
 const NARROW = '(max-width: 699px)';
+const COMPACT = '(max-width: 1199px)';       // panels are mutually exclusive below this (see style.css header)
+const PANEL_EVENT = 'ld:panel-open';
 
 const HZ = { stats: 8, species: 4, chart: 4, inspector: 10, milestones: 2 };
 
@@ -47,6 +49,8 @@ export function createUI(opts = {}) {
     set(k, v) { try { localStorage.setItem('lumen.ui.' + k, JSON.stringify(v)); } catch { /* ignore */ } },
   };
   const mq = window.matchMedia ? window.matchMedia(NARROW) : { matches: false, addEventListener() {} };
+  const mqCompact = window.matchMedia ? window.matchMedia(COMPACT) : { matches: false };
+  const announce = (name) => window.dispatchEvent(new CustomEvent(PANEL_EVENT, { detail: name }));
 
   let world = opts.world || null;
   let state = { paused: false, speed: 1, selectedId: null, following: null, audioOn: false, tool: 'inspect', fps: 0 };
@@ -74,7 +78,7 @@ export function createUI(opts = {}) {
 
   const speedSeg = el('div', { class: 'seg seg-speed', role: 'group', 'aria-label': 'Simulation speed' });
   const speedBtns = SPEEDS.map((s, i) => {
-    const b = el('button', { class: 'seg-btn mono', title: `${s}× speed  ·  ${i + 1}`, 'aria-pressed': 'false' }, `${s}×`);
+    const b = el('button', { class: 'seg-btn mono', title: `${s}× speed  ·  ${i + 1}`, 'aria-label': `${s}× speed`, 'aria-pressed': 'false' }, `${s}×`);
     b.addEventListener('click', () => call('onSpeed', s));
     speedSeg.append(b);
     return b;
@@ -83,8 +87,8 @@ export function createUI(opts = {}) {
 
   const toolSeg = el('div', { class: 'seg seg-tool', role: 'group', 'aria-label': 'Tool' });
   const toolBtns = {
-    inspect: el('button', { class: 'seg-btn', title: 'Inspect tool  ·  I', 'aria-pressed': 'false', html: icon('inspect') + '<span class="seg-label">Inspect</span>' }),
-    feed: el('button', { class: 'seg-btn', title: 'Feed tool  ·  F', 'aria-pressed': 'false', html: icon('feed') + '<span class="seg-label">Feed</span>' }),
+    inspect: el('button', { class: 'seg-btn', title: 'Inspect tool  ·  I', 'aria-label': 'Inspect tool (I)', 'aria-pressed': 'false', html: icon('inspect') + '<span class="seg-label">Inspect</span>' }),
+    feed: el('button', { class: 'seg-btn', title: 'Feed tool  ·  F', 'aria-label': 'Feed tool (F)', 'aria-pressed': 'false', html: icon('feed') + '<span class="seg-label">Feed</span>' }),
   };
   for (const [t, b] of Object.entries(toolBtns)) { b.addEventListener('click', () => call('onToolChange', t)); toolSeg.append(b); }
 
@@ -150,6 +154,17 @@ export function createUI(opts = {}) {
       pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, saveBtn, loadBtn, resetWrap, helpWrap));
   root.append(topbar);
 
+  // --ld-top: every panel (ours and the injected modules') sits just under the top bar,
+  // whose height changes with wrapping (1, 2 or 3 rows).
+  const syncTop = () => {
+    const gap = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--gap')) || 12;
+    const bottom = topbar.offsetTop + topbar.offsetHeight;   // offset* ignores the pre-start transform
+    if (bottom > 0) document.documentElement.style.setProperty('--ld-top', `${Math.round(bottom + gap)}px`);
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(syncTop).observe(topbar);
+  window.addEventListener('resize', syncTop);
+  syncTop();
+
   pauseBtn.addEventListener('click', () => call('onTogglePause'));
   audioBtn.addEventListener('click', () => call('onToggleAudio'));
 
@@ -195,7 +210,7 @@ export function createUI(opts = {}) {
     species: tabBtn('species', 'Species', 'species'),
     inspector: tabBtn('inspector', 'Inspect', 'eye'),
   };
-  const grabber = el('button', { class: 'sheet-grab', 'aria-label': 'Expand or collapse panel' }, el('span'));
+  const grabber = el('button', { class: 'sheet-grab', 'aria-label': 'Expand or collapse panel', 'aria-expanded': 'false' }, el('span'));
   const sheetTabs = el('nav', { class: 'sheet-tabs' }, Object.values(tabs));
   // All panels live in the right column so the left edge stays free for main's Environment panel.
   const colR = el('div', { class: 'col col-right' }, chartPanel.node, speciesPanel.node, inspPanel.node);
@@ -204,7 +219,7 @@ export function createUI(opts = {}) {
   grabber.addEventListener('click', () => setSheetOpen(!dock.classList.contains('sheet-open')));
 
   function tabBtn(key, label, ico) {
-    const b = el('button', { class: 'tab', 'data-key': key, html: icon(ico) + `<span>${label}</span>` });
+    const b = el('button', { class: 'tab', 'data-key': key, 'aria-label': label, html: icon(ico) + `<span>${label}</span>` });
     b.addEventListener('click', () => {
       const open = dock.classList.contains('sheet-open');
       if (open && dock.dataset.tab === key) setSheetOpen(false);
@@ -220,10 +235,17 @@ export function createUI(opts = {}) {
     if (key === 'species') species.render(world);
   }
   function setSheetOpen(open) {
+    const was = dock.classList.contains('sheet-open');
     setClass(dock, 'sheet-open', open);
+    setAttr(grabber, 'aria-expanded', String(open));
+    if (open && !was && mq.matches) announce('dock');
     if (open && dock.dataset.tab === 'chart') requestAnimationFrame(() => chart.draw(world, true));
   }
   setTab(dock.dataset.tab);
+  // One panel at a time on phones: another panel opening folds the bottom sheet away.
+  window.addEventListener(PANEL_EVENT, (e) => {
+    if (e.detail !== 'dock' && e.detail !== 'inspector' && mq.matches && dock.classList.contains('sheet-open')) setSheetOpen(false);
+  });
 
   function panel(key, title, ico, extra) {
     const collapsed = store.get('collapsed.' + key, false);
@@ -248,8 +270,9 @@ export function createUI(opts = {}) {
   // ---------- feed, toast ----------
   const feed = createFeed();
   root.append(feed.node);
-  const toastNode = el('div', { class: 'toast glass', role: 'status' });
-  root.append(toastNode);
+  // Toasts live on <body> (z 1100) so they can sit above modals; the .hud is its own stacking context.
+  const toastNode = el('div', { class: 'toast glass', role: 'status', 'aria-live': 'polite' });
+  document.body.append(toastNode);
   let toastTimer = 0;
   function toast(msg, ms = 2600) {
     toastNode.replaceChildren(iconEl('feed'), el('span', { text: msg }));
@@ -277,6 +300,15 @@ export function createUI(opts = {}) {
         el('p', { class: 'start-hint mono' }, 'sound on · drag to pan · pinch or scroll to zoom')));
     root.append(overlay);
     dive.addEventListener('click', start);
+    // loose focus trap: Tab cycles between the overlay's buttons
+    overlay.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const f = [...overlay.querySelectorAll('button')].filter((b) => !b.classList.contains('hidden'));
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      const n = f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length];
+      e.preventDefault(); n.focus();
+    });
     requestAnimationFrame(() => dive.focus({ preventScroll: true }));
   }
   function start(resume = false) {
@@ -330,7 +362,12 @@ export function createUI(opts = {}) {
   window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || isTyping()) return;
     if (!started) {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); start(); }
+      if (e.key === 'Enter' || e.key === ' ') {
+        // a focused overlay button (Dive in / Resume) handles its own activation natively
+        const a = document.activeElement;
+        if (a && a.tagName === 'BUTTON' && overlay && overlay.contains(a)) return;
+        e.preventDefault(); start();
+      }
       return;
     }
     const k = e.key;
@@ -345,7 +382,7 @@ export function createUI(opts = {}) {
     else if (k === 'h' || k === 'H') root.classList.toggle('hud-hidden');
     else if (k === '?' || (k === '/' && e.shiftKey)) openPop(helpWrap, !helpWrap.classList.contains('open'));
     // T and Escape are bound by main.js (tree / deselect); we only tidy our own popovers on Esc.
-    else if (k === 'Escape' && anyPopOpen()) openPop(null, false);
+    else if (k === 'Escape' && anyPopOpen()) { e.preventDefault(); e.stopImmediatePropagation(); openPop(null, false); }
   });
 
   // ---------- state sync ----------
@@ -535,6 +572,7 @@ export function createUI(opts = {}) {
           // new selection: render immediately, reveal panel
           if (inspPanel.node.classList.contains('collapsed')) inspPanel.head.click();
           if (mq.matches) { setTab('inspector'); setSheetOpen(true); }
+          else if (mqCompact.matches) announce('inspector');   // reclaim the right-hand slot
           inspector.render(world);
           last.inspector = performance.now();
         }

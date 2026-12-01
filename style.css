@@ -1,4 +1,28 @@
-/* Lumen Deep — glass HUD over the abyss */
+/* Lumen Deep — glass HUD over the abyss
+ *
+ * ---- z-index scale (keep every module on it) ----------------------------------------
+ *   10    .hud            top bar, right column / bottom-sheet dock, event feed, start overlay
+ *   40    side panels     Environment (.ld-ctl), Chronicle (.ld-chron)
+ *   950   cinema overlay  letterbox + captions (.ld-cine-root): above HUD/panels, below modals
+ *   1000  modals          Tree of Life (.ld-tree-root), Field Guide (.ld-guide-root)
+ *   1100  toasts          .toast (lives directly on <body>, outside the .hud stacking context)
+ *
+ * ---- layout conventions --------------------------------------------------------------
+ *   --ld-top     px offset just below the top bar (+ gap). ui.js measures the bar with a
+ *                ResizeObserver and sets it on :root; panels use `top: var(--ld-top)`.
+ *   --ld-gap     outer gutter (alias of --gap).
+ *   compact      `(max-width: 1199px)`: two-row top bar, panels are mutually exclusive.
+ *   phone        `(max-width: 699px)`: bottom sheets.
+ *   ld:panel-open  window CustomEvent, detail = 'controls' | 'chronicle' | 'tree' | 'guide' |
+ *                'dock' | 'inspector'. Every panel dispatches it when it opens; on compact
+ *                screens every other panel that hears it hides itself (Environment ignores
+ *                'inspector', which only claims the right-hand slot).
+ *   body classes ld-ctl-open / ld-chron-open (set by those panels while visible) let the HUD
+ *                make room: the right column steps aside / hides, the feed moves or hides.
+ *   Shared panel look: --ld-panel-bg, --ld-panel-border, --ld-panel-shadow, --ld-panel-blur,
+ *                --r (radius), --font, header = .panel-title style (11.5px/600/.16em caps),
+ *                close button = 32px square (40px on touch), radius --r-sm, glyph ×.
+ */
 
 :root {
   --font: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -28,7 +52,18 @@
   --ease: cubic-bezier(.2, .7, .2, 1);
 
   --safe-b: env(safe-area-inset-bottom, 0px);
+
+  /* shared by injected module CSS (with fallbacks there) */
+  --ld-gap: var(--gap);
+  --ld-top: calc(var(--gap) * 2 + var(--top-h));   /* overwritten live by ui.js */
+  --ld-panel-bg: linear-gradient(180deg, rgba(14, 32, 58, 0.80), rgba(5, 13, 30, 0.86));
+  --ld-panel-border: 1px solid var(--line);
+  --ld-panel-shadow: var(--shadow), inset 0 1px 0 rgba(200, 240, 255, 0.06);
+  --ld-panel-blur: blur(18px) saturate(150%);
+  --ld-close: 32px;
+  --ld-head-h: 48px;
 }
+@media (pointer: coarse), (max-width: 699px) { :root { --ld-close: 40px; } }
 
 * { box-sizing: border-box; }
 
@@ -89,16 +124,16 @@ button:disabled { cursor: default; }
   z-index: 10;
 }
 .hud > *, .dock .panel, .dock .sheet-tabs, .dock .sheet-grab { pointer-events: auto; }
-.hud > .dock, .hud > .feed, .hud > .toast, .hud > .mode-pill { pointer-events: none; }
+.hud > .dock, .hud > .feed, .hud > .mode-pill { pointer-events: none; }
 .hud > .topbar, .hud > .dock, .hud > .feed, .hud > .mode-pill {
   transition: opacity .5s var(--ease), transform .5s var(--ease);
 }
 .hud.is-prestart > :not(.start) { opacity: 0; pointer-events: none !important; }
 .hud.is-prestart > .topbar { transform: translateY(-12px); }
-body.ld-cinema-on .hud > :not(.start):not(.toast) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s var(--ease); }
+body.ld-cinema-on .hud > :not(.start) { opacity: 0 !important; pointer-events: none !important; transition: opacity .6s var(--ease); }
 body.ld-cinema-on .hud .dock * { pointer-events: none !important; }
 .hud > .topbar, .hud > .dock, .hud > .feed { transition: opacity .6s var(--ease), transform .5s var(--ease); }
-.hud.hud-hidden > :not(.start):not(.toast) { opacity: 0; pointer-events: none !important; }
+.hud.hud-hidden > :not(.start) { opacity: 0; pointer-events: none !important; }
 .hud.hud-hidden .dock * { pointer-events: none !important; }
 
 /* ---------- top bar ---------- */
@@ -182,6 +217,18 @@ body.ld-cinema-on .hud .dock * { pointer-events: none !important; }
   color: var(--ink);
 }
 .icon-btn.primary.is-paused { color: var(--gold); border-color: rgba(255, 212, 121, 0.35); background: rgba(255, 212, 121, 0.08); }
+/* shared close button (modules mirror this look in their injected CSS) */
+.ld-close {
+  flex: none;
+  width: var(--ld-close); height: var(--ld-close); min-width: var(--ld-close); padding: 0;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line-2);
+  background: rgba(130, 222, 255, 0.06);
+  color: var(--ink-2);
+}
+.ld-close:hover { background: rgba(130, 222, 255, 0.14); border-color: rgba(130, 222, 255, 0.45); color: var(--ink); }
+.ld-close .ico { width: 16px; height: 16px; }
+.insp-close { margin-left: auto; }
 .icon-btn.sm { height: 26px; min-width: 26px; padding: 0 4px; border-radius: 7px; }
 .icon-btn.sm .ico { width: 15px; height: 15px; }
 .panel-btns { display: inline-flex; gap: 2px; }
@@ -328,14 +375,27 @@ kbd {
 .sheet-body { display: contents; }
 .col {
   position: absolute;
-  top: calc(var(--gap) * 2 + var(--top-h));
+  top: var(--ld-top);
   display: flex;
   flex-direction: column;
   gap: var(--gap);
-  max-height: calc(100% - var(--top-h) - var(--gap) * 3);
+  max-height: calc(100% - var(--ld-top) - var(--gap));
   pointer-events: none;
 }
-.col-right { right: var(--gap); width: 320px; bottom: var(--gap); }
+.col-right {
+  right: var(--gap); width: 320px; bottom: var(--gap);
+  transition: transform .4s var(--ease), opacity .3s var(--ease), visibility 0s;
+}
+/* Chronicle docks in the right-hand slot: on wide screens the stats column steps aside,
+   on narrower ones it tucks away until the chronicle closes. */
+body.ld-chron-open .col-right { transform: translateX(calc(-360px - var(--gap))); }
+@media (max-width: 1279px) {
+  body.ld-chron-open .col-right {
+    transform: translateX(24px); opacity: 0; visibility: hidden;
+    transition: transform .4s var(--ease), opacity .3s var(--ease), visibility 0s .3s;
+  }
+  body.ld-chron-open .col-right * { pointer-events: none !important; }
+}
 .panel-chart { flex: none; }
 
 .panel {
@@ -350,7 +410,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 40px;
+  height: 42px;
   padding: 0 8px 0 14px;
   flex: none;
   cursor: pointer;
@@ -360,7 +420,7 @@ kbd {
 .panel-ico .ico { width: 15px; height: 15px; }
 .panel-title {
   margin: 0;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   letter-spacing: .16em;
   text-transform: uppercase;
@@ -593,12 +653,18 @@ kbd {
 .feed-item.k-extinction em { text-decoration: line-through; text-decoration-color: rgba(255, 129, 151, .55); }
 .feed-item.k-milestone { border-color: rgba(255, 212, 121, .3); }
 .feed-item.k-milestone .feed-text { color: #ffe3a6; }
+body.ld-chron-open .feed { max-width: calc(100% - 360px - var(--gap) * 3); }
+body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100% - 300px - 320px - var(--gap) * 4); }
+@media (min-width: 1280px) { body.ld-ctl-open.ld-chron-open .feed { max-width: calc(100% - 980px - var(--gap) * 5); } }
+@media (max-width: 1023px) { body.ld-ctl-open .feed { opacity: 0; pointer-events: none; } }
 @keyframes feedIn { from { opacity: 0; transform: translateY(10px) scale(.97); } }
 @keyframes feedOut { to { opacity: 0; transform: translateX(-8px); } }
 
 /* ---------- toast + mode pill ---------- */
 .toast {
-  position: absolute;
+  position: fixed;
+  z-index: 1100;
+  pointer-events: none;
   left: 50%;
   bottom: calc(28px + var(--safe-b));
   display: flex; align-items: center; gap: 8px;
@@ -617,7 +683,7 @@ kbd {
 
 .mode-pill {
   position: absolute;
-  top: calc(var(--gap) * 2 + var(--top-h));
+  top: var(--ld-top);
   left: 50%;
   display: flex; align-items: center; gap: 7px;
   padding: 5px 12px 5px 10px;
@@ -726,8 +792,8 @@ kbd {
   .col-right { width: 290px; }
 }
 
-/* ---------- tablet: two-row top bar ---------- */
-@media (min-width: 700px) and (max-width: 1023px) {
+/* ---------- compact (tablet / small laptop): two-row top bar ---------- */
+@media (min-width: 700px) and (max-width: 1199px) {
   :root { --top-h: 101px; }
   .topbar { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; }
   .stats { flex: 1 1 auto; justify-content: flex-end; border-left: 0; }
@@ -737,14 +803,14 @@ kbd {
   .divider { margin: 0 2px; }
 }
 
-/* ---------- narrow: two-row top bar + bottom sheet ---------- */
+/* ---------- phone: three-row top bar + bottom sheet ---------- */
 @media (max-width: 699px) {
   :root { --gap: 8px; }
 
   .topbar {
     flex-wrap: wrap;
     gap: 6px 8px;
-    padding: 8px 8px 6px 12px;
+    padding: 8px 8px 8px 12px;
     border-radius: 12px;
   }
   .brand-name { font-size: 14px; }
@@ -755,37 +821,42 @@ kbd {
   .stat-value { font-size: 13px; }
   .stat-prefix { display: none; }
   .brand { order: 1; }
+
+  /* controls: a 14-column grid so every tap target is ~40px.
+     row 1: pause | speed ×5 | sound | reset     row 2: inspect/feed | 5 panel buttons */
   .controls {
     order: 3;
     flex: 1 1 100%;
-    justify-content: space-between;
-    gap: 4px;
+    display: grid;
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+    gap: 6px 4px;
     padding-top: 6px;
     border-top: 1px solid var(--hair);
   }
-  .divider { display: none; }
-  .help-btn, .help-btn + .popover { display: none; } /* keyboard shortcuts are moot on touch */
-  .controls { flex-wrap: wrap; row-gap: 6px; }
-  .panel-btns {
-    order: 10;
-    flex: 1 1 100%;
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-  }
-  .panel-btn { height: 30px; font-size: 11px; gap: 5px; padding: 0 4px; background: rgba(2, 8, 20, 0.35); border-color: var(--hair); }
-  .panel-btns { grid-template-columns: repeat(5, 1fr); }
-  .panel-btn { flex-direction: column; height: 40px; gap: 2px; font-size: 10px; }
-  .panel-btn .btn-label { display: none; }
-  .panel-btn .btn-short { display: inline; font-size: 10px; line-height: 1; }
-  .panel-btn .ico { width: 15px; height: 15px; }
-  .io-btn { display: none; }
-  .icon-btn { height: 32px; min-width: 32px; padding: 0 6px; }
-  .seg-btn { height: 26px; padding: 0 6px; font-size: 11px; }
-  .seg-tool .seg-btn { padding: 0 7px; }
-  .popover { position: fixed; top: 160px; left: 8px; right: 8px; width: auto; transform-origin: top center; }
+  .controls > * { min-width: 0; }
+  .divider, .io-btn { display: none; }
+  .help-btn, .help-btn + .popover, .controls > .pop-anchor:last-child { display: none; } /* keyboard shortcuts are moot on touch */
+  .controls > .icon-btn.primary { grid-column: span 2; }
+  .seg-speed { grid-column: span 8; }
+  .controls > .icon-btn:not(.primary), .controls > .pop-anchor { grid-column: span 2; }
+  .controls > .pop-anchor > .icon-btn { width: 100%; }
+  .seg-tool { grid-column: span 4; }
+  .panel-btns { grid-column: span 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 
-  .mode-pill { top: 162px; }
+  .icon-btn { height: 40px; min-width: 0; padding: 0 4px; }
+  .seg { padding: 0; gap: 2px; display: flex; }
+  .seg-btn { flex: 1 1 0; justify-content: center; height: 40px; padding: 0 2px; font-size: 11.5px; min-width: 0; }
+  .panel-btn {
+    flex-direction: column; height: 44px; gap: 3px; padding: 0 2px;
+    font-size: 10px; background: rgba(2, 8, 20, 0.35); border-color: var(--hair);
+  }
+  .panel-btn .btn-label { display: none; }
+  .panel-btn .btn-short { display: inline; font-size: 10px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .panel-btn .ico { width: 16px; height: 16px; }
+  .popover { position: fixed; top: var(--ld-top); left: 8px; right: 8px; width: auto; transform-origin: top center; }
+  .field-row .icon-btn.sm, .input { height: 40px; min-width: 40px; }
+  .btn { height: 40px; }
+  .chip { height: 32px; padding: 0 12px; }
 
   /* bottom sheet */
   .dock {
@@ -795,25 +866,29 @@ kbd {
     pointer-events: auto;
     margin: 0 var(--gap);
     margin-bottom: calc(var(--gap) + var(--safe-b));
-    background: linear-gradient(180deg, var(--glass-top), var(--glass-bot));
-    -webkit-backdrop-filter: blur(18px) saturate(150%);
-    backdrop-filter: blur(18px) saturate(150%);
-    border: 1px solid var(--line);
+    background: var(--ld-panel-bg);
+    -webkit-backdrop-filter: var(--ld-panel-blur);
+    backdrop-filter: var(--ld-panel-blur);
+    border: var(--ld-panel-border);
     border-radius: 16px;
     box-shadow: var(--shadow);
     overflow: hidden;
   }
   .hud > .dock { pointer-events: auto; }
+  /* one sheet at a time: Environment / Chronicle sheets replace the dock */
+  body.ld-ctl-open .hud > .dock, body.ld-chron-open .hud > .dock,
+  body.ld-ctl-open .hud > .feed, body.ld-chron-open .hud > .feed { opacity: 0; transform: translateY(16px); pointer-events: none !important; }
+  body.ld-ctl-open .hud .dock *, body.ld-chron-open .hud .dock * { pointer-events: none !important; }
   .sheet-grab {
     display: flex; justify-content: center; align-items: center;
-    height: 14px; border: 0; padding: 0; background: transparent;
+    height: 20px; border: 0; padding: 0; background: transparent;
   }
   .sheet-grab span { width: 36px; height: 4px; border-radius: 2px; background: rgba(160, 210, 235, .3); }
   .sheet-tabs { display: flex; gap: 4px; padding: 0 6px 6px; }
   .tab {
     flex: 1;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    height: 34px;
+    height: 42px;
     border: 0; border-radius: 9px;
     background: transparent;
     color: var(--ink-3);
@@ -824,7 +899,7 @@ kbd {
   .tab.active { color: var(--ink); background: rgba(130, 222, 255, 0.08); }
   .dock:not(.sheet-open) .tab.active { background: transparent; color: var(--ink-2); }
   .tab.has-selection::after {
-    content: ''; position: absolute; top: 7px; right: calc(50% - 38px);
+    content: ''; position: absolute; top: 9px; right: calc(50% - 38px);
     width: 6px; height: 6px; border-radius: 50%;
     background: var(--accent); box-shadow: 0 0 8px var(--accent);
   }
@@ -834,7 +909,7 @@ kbd {
     overflow: hidden;
     transition: max-height .35s var(--ease);
   }
-  .dock.sheet-open .sheet-body { max-height: min(46vh, 420px); overflow-y: auto; border-top: 1px solid var(--hair); }
+  .dock.sheet-open .sheet-body { max-height: min(46vh, 420px, calc(100vh - var(--ld-top) - 110px)); overflow-y: auto; border-top: 1px solid var(--hair); }
   .col { position: static; width: auto !important; max-height: none; display: contents; }
   .panel {
     display: none;
@@ -857,12 +932,13 @@ kbd {
   .dock[data-tab="inspector"] .panel-inspector.is-empty { display: block; }
   .panel-species .panel-body, .panel-species.collapsed .panel-body { display: flex; }
   .species-list { overflow: visible; }
+  .sp-row { padding: 10px 14px; }
   .chart { height: 150px; }
 
   .insp-grid { grid-template-columns: 1fr 128px; }
 
   .feed {
-    bottom: calc(var(--gap) + 74px + var(--safe-b));
+    bottom: calc(var(--gap) + 86px + var(--safe-b));
     left: calc(var(--gap) + 2px);
     width: auto;
     right: var(--gap);
@@ -870,19 +946,32 @@ kbd {
   .feed-item { font-size: 11.5px; padding: 5px 10px 5px 6px; }
   .feed-item:nth-last-child(n + 4) { display: none; }
   .hud:has(.dock.sheet-open) .feed { opacity: 0; }
-  .toast { bottom: calc(90px + var(--safe-b)); }
+  .toast { bottom: calc(100px + var(--safe-b)); max-width: calc(100% - 32px); }
 
-  .tagline { font-size: 14px; }
+  /* start overlay */
+  .start { padding: 24px 20px calc(24px + var(--safe-b)); align-items: center; }
+  .start-card { width: 100%; }
+  .start-orb { width: 56px; height: 56px; margin-bottom: 22px; }
+  .eyebrow { font-size: 10px; letter-spacing: .26em; }
+  .start h1 { font-size: clamp(42px, 13vw, 56px); }
+  .tagline { font-size: 15px; margin: 18px auto 28px; max-width: 34ch; }
+  .start-actions { align-items: stretch; max-width: 300px; margin: 0 auto; }
+  .btn-dive { height: 52px; font-size: 16px; }
+  .btn-ghost { height: 44px; }
+  .start-hint { margin-top: 26px; line-height: 1.7; }
 }
 
 @media (max-width: 380px) {
-  .seg-speed .seg-btn { padding: 0 5px; }
   .stat { padding: 0 6px; }
+  .seg-btn { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* side panels stay out of the way until the dive starts */
+body:has(.hud.is-prestart) :is(.ld-ctl, .ld-chron) { visibility: hidden !important; }
 
 /* save/load live in the Ocean popover when the bar gets tight */
 @media (max-width: 860px) { .io-btn { display: none; } }

@@ -17,6 +17,19 @@ const HISTORY_MAX = 600;
 
 const TAU = Math.PI * 2;
 
+// ---- environmental geography
+const VENT_RADIUS = 140;          // vent food scatter radius
+const VENT_HEAT_RADIUS = 80;      // metabolism raised within this distance
+const VENT_HEAT = 0.3;            // +30% metabolism at the vent mouth, fading to 0 at the heat radius
+const VENT_PER_SEC = 4;           // vent food items per second at full output
+const VENT_ENERGY = PLANKTON_ENERGY * 1.6;
+const VENT_FOOD_LIFE = 30 * 45;   // vent food dissolves after 45 s
+const VENT_PULSE_TICKS = 720;     // slow breathing of vent output (24 s)
+const SEASON_TICKS = 7200;        // one full year = 4 sim-minutes
+const SEASON_AMP = 0.55;          // plankton multiplier ranges 1 ± 0.55
+export const SEASONS = ['Bloom', 'Waning', 'Scarcity', 'Return'];
+const SEASON_HUES = { Bloom: 130, Waning: 48, Scarcity: 215, Return: 175 };
+
 export const DEFAULT_PARAMS = {
   plankton: 1,        // multiplier on plankton spawn rate (0..3)
   mutation: 1,        // multiplier on mutation rate (0..4)
@@ -24,6 +37,7 @@ export const DEFAULT_PARAMS = {
   metabolism: 1,      // multiplier on energy costs (0.5..2)
   predation: 1,       // multiplier on predator attack success (0..2)
   immigration: true,  // spawn random newcomers when population collapses
+  seasons: true,      // slow plankton cycle (Bloom/Waning/Scarcity/Return); false => multiplier 1
 };
 export const PARAM_RANGES = {
   plankton: [0, 3], mutation: [0, 4], speciation: [0.3, 1.2], metabolism: [0.5, 2], predation: [0, 2],
@@ -49,6 +63,9 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) | 0, width = 3200
     _grid: null,
     _scratch: { inp: new Float32Array(N_IN), out: new Float32Array(N_OUT), hid: new Float32Array(N_HID) },
     _nextBloom: 600,
+    vents: [],                  // [{x,y,r,strength,hue,phase,output}] thermal vents (output 0..1 current pulse)
+    rocks: [],                  // [{x,y,r,pts:[[x,y],...]}] reef obstacles: circle for collision, pts for drawing
+    season: null,               // {phase 0..1, name, plankton multiplier, index}
     // Live-tunable environment knobs (UI may mutate these at any time).
     params: { ...DEFAULT_PARAMS },
   };
@@ -58,6 +75,8 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) | 0, width = 3200
       a: rng.range(0, TAU), s: rng.range(8, 20), hue: rng.range(150, 200),
     });
   }
+  generateGeography(world);
+  updateSeason(world, false);
   for (let i = 0; i < 900; i++) addPlankton(world);
   // Founders: a handful of distinct lineages so the tree of life starts bushy.
   const lineages = Math.max(1, Math.min(8, Math.round(creatures / 8)));
@@ -70,9 +89,10 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) | 0, width = 3200
     const g = founders[i % lineages];
     const genome = i < lineages ? g : mutate(rng, g, 0.5);
     const spId = i < lineages ? foundSpecies(world, genome, null) : world.creatures[i % lineages].speciesId;
-    addCreature(world, genome, rng.range(50, width - 50), rng.range(50, height - 50), {
+    const c = addCreature(world, genome, rng.range(50, width - 50), rng.range(50, height - 50), {
       speciesId: spId, energyFrac: rng.range(0.4, 0.7),
     });
+    pushOutOfRocks(world, c);
   }
   world.events.length = 0;
   sample(world);
@@ -104,6 +124,116 @@ export function creatureAt(world, x, y, r = 30) {
   return best;
 }
 
+// ---------------------------------------------------------------- geography
+function generateGeography(world) {
+  const rng = world._rng;
+  const W = world.width, H = world.height;
+  // Rocky reefs: convex-ish blobs, kept apart so passages remain between them.
+  const nRocks = rng.int(4, 8);
+  for (let tries = 0; world.rocks.length < nRocks && tries < 200; tries++) {
+    const r = rng.range(55, 125);
+    const m = r + 120;
+    if (W <= 2 * m || H <= 2 * m) break;
+    const x = rng.range(m, W - m), y = rng.range(m, H - m);
+    if (world.rocks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r + 110)) continue;
+    // Outline: low-frequency lumps (elongation + a lobe) plus jitter, scaled so it fits the circle.
+    const n = rng.int(10, 14);
+    const a0 = rng.range(0, TAU);
+    const e1 = rng.range(0.03, 0.11), p1 = rng.range(0, TAU), e2 = rng.range(0, 0.05), p2 = rng.range(0, TAU);
+    const ang = [], ks = [];
+    for (let i = 0; i < n; i++) {
+      const a = a0 + (i / n) * TAU + rng.range(-0.15, 0.15);
+      ang.push(a);
+      ks.push(0.9 + e1 * Math.cos(2 * (a - p1)) + e2 * Math.cos(3 * (a - p2)) + rng.range(-0.04, 0.04));
+    }
+    const kmax = Math.max(...ks) / 0.99;
+    const pts = ang.map((a, i) => [
+      Math.round((x + Math.cos(a) * r * ks[i] / kmax) * 10) / 10,
+      Math.round((y + Math.sin(a) * r * ks[i] / kmax) * 10) / 10,
+    ]);
+    world.rocks.push({ x, y, r, pts });
+  }
+  // Thermal vents: away from edges, rocks and each other.
+  const nVents = rng.int(3, 5);
+  for (let tries = 0; world.vents.length < nVents && tries < 300; tries++) {
+    const m = 220;
+    if (W <= 2 * m || H <= 2 * m) break;
+    const x = rng.range(m, W - m), y = rng.range(m, H - m);
+    if (world.rocks.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + VENT_HEAT_RADIUS + 40)) continue;
+    if (world.vents.some((v) => Math.hypot(v.x - x, v.y - y) < 520)) continue;
+    world.vents.push({
+      x, y, r: VENT_RADIUS, strength: rng.range(0.8, 1.2), hue: rng.range(30, 50),
+      phase: rng.range(0, TAU), output: 1,
+    });
+  }
+}
+
+// True if (x,y) lies within `pad` of any rock.
+export function insideRock(world, x, y, pad = 0) {
+  const rocks = world.rocks;
+  if (!rocks) return false;
+  for (let i = 0; i < rocks.length; i++) {
+    const o = rocks[i];
+    const dx = x - o.x, dy = y - o.y, rr = o.r + pad;
+    if (dx * dx + dy * dy < rr * rr) return true;
+  }
+  return false;
+}
+
+// Push a creature out of any rock it overlaps; kills the velocity component into the rock.
+function pushOutOfRocks(world, c) {
+  const rocks = world.rocks;
+  if (!rocks) return;
+  for (let i = 0; i < rocks.length; i++) {
+    const o = rocks[i];
+    let dx = c.x - o.x, dy = c.y - o.y;
+    const rr = o.r + c.radius;
+    const d2 = dx * dx + dy * dy;
+    if (d2 >= rr * rr) continue;
+    let d = Math.sqrt(d2);
+    if (d < 1e-6) { dx = 1; dy = 0; d = 1; }
+    const nx = dx / d, ny = dy / d;
+    c.x = o.x + nx * rr; c.y = o.y + ny * rr;
+    const vn = c.vx * nx + c.vy * ny;
+    if (vn < 0) { c.vx -= vn * nx; c.vy -= vn * ny; }
+  }
+}
+
+function seasonInfo(tick) {
+  const phase = (tick % SEASON_TICKS) / SEASON_TICKS;
+  const index = Math.min(3, (phase * 4) | 0);
+  // Peak in the middle of Bloom (phase 0.125), trough in the middle of Scarcity (0.625).
+  const plankton = 1 + SEASON_AMP * Math.sin(TAU * (phase + 0.125));
+  return { phase, index, plankton };
+}
+
+function updateSeason(world, emit) {
+  const enabled = world.params.seasons !== false;
+  const { phase, index, plankton } = seasonInfo(world.tick);
+  const name = SEASONS[index];
+  const prev = world.season;
+  world.season = { phase, name, plankton: enabled ? plankton : 1, index, enabled };
+  if (emit && enabled && prev && prev.name !== name) {
+    world.events.push({ type: 'season', name, x: world.width / 2, y: world.height / 2, hue: SEASON_HUES[name] });
+  }
+}
+
+function addVentFood(world, v) {
+  if (world.food.length >= MAX_FOOD) return null;
+  const rng = world._rng;
+  const r = Math.sqrt(rng.next()) * v.r;
+  const a = rng.range(0, TAU);
+  const x = v.x + Math.cos(a) * r, y = v.y + Math.sin(a) * r;
+  if (x < 4 || x > world.width - 4 || y < 4 || y > world.height - 4 || insideRock(world, x, y, 3)) return null;
+  const f = {
+    id: world._nextId++, x, y,
+    energy: VENT_ENERGY * rng.range(0.8, 1.2), kind: 'vent',
+    hue: v.hue + rng.range(-8, 8), _eaten: false, _decay: VENT_FOOD_LIFE,
+  };
+  world.food.push(f);
+  return f;
+}
+
 // ---------------------------------------------------------------- creation helpers
 function addPlankton(world, x, y, force = false) {
   if (!force && world.food.length >= MAX_FOOD) return null;
@@ -119,9 +249,15 @@ function addPlankton(world, x, y, force = false) {
       x = rng.range(0, world.width); y = rng.range(0, world.height);
     }
   }
+  x = clamp(x, 4, world.width - 4); y = clamp(y, 4, world.height - 4);
+  // Never inside a rock: retry a couple of random spots, else give up.
+  for (let k = 0; insideRock(world, x, y, 3); k++) {
+    if (k >= 3) return null;
+    x = rng.range(4, world.width - 4); y = rng.range(4, world.height - 4);
+  }
   const f = {
     id: world._nextId++,
-    x: clamp(x, 4, world.width - 4), y: clamp(y, 4, world.height - 4),
+    x, y,
     energy: PLANKTON_ENERGY * rng.range(0.7, 1.3), kind: 'plankton',
     hue: 150 + rng.next() * 60, _eaten: false,
   };
@@ -232,7 +368,7 @@ function forNear(g, buckets, x, y, r, fn) {
 
 // How much a creature gets from a food item (0 = not worth it).
 function foodValue(c, f) {
-  if (f.kind === 'plankton') return 1 - c.diet * 0.95;
+  if (f.kind !== 'carcass') return 1 - c.diet * 0.95; // plankton & vent food
   return 0.25 + c.diet * 0.75; // carcass: scavenging favours carnivores
 }
 
@@ -251,13 +387,22 @@ export function step(world) {
     if (cur.y < 100 || cur.y > world.height - 100) { cur.a = -cur.a; cur.y = clamp(cur.y, 100, world.height - 100); }
   }
   const P = world.params;
-  let spawn = PLANKTON_PER_SEC * P.plankton * TICK_DT;
+  updateSeason(world, true);
+  let spawn = PLANKTON_PER_SEC * P.plankton * world.season.plankton * TICK_DT;
   while (spawn > 0) { if (rng.next() < spawn) addPlankton(world); spawn -= 1; }
   if (world.tick >= world._nextBloom) {
     world._nextBloom = world.tick + rng.int(30 * 15, 30 * 35);
     const cur = rng.pick(world._currents);
     for (let i = 0; i < 70; i++) addPlankton(world, cur.x + rng.gauss() * 90, cur.y + rng.gauss() * 90, true);
     world.events.push({ type: 'bloom', x: cur.x, y: cur.y, hue: cur.hue });
+  }
+  // Thermal vents: steady (slowly pulsing) warm food.
+  const vents = world.vents || (world.vents = []);
+  const rocks = world.rocks || (world.rocks = []);
+  for (const v of vents) {
+    v.output = 0.675 + 0.325 * Math.sin((world.tick / VENT_PULSE_TICKS) * TAU + v.phase);
+    let n = VENT_PER_SEC * v.strength * v.output * TICK_DT;
+    while (n > 0) { if (rng.next() < n) addVentFood(world, v); n -= 1; }
   }
 
   const g = buildGrid(world);
@@ -314,6 +459,18 @@ export function step(world) {
       const tx = W / 2 - c.x, ty = H / 2 - c.y, td = Math.hypot(tx, ty) + 1e-6;
       const side = (-tx * sa + ty * ca) / td;
       inp[IN.WALL] = side >= 0 ? Math.max(side, 0.6) : Math.min(side, -0.6);
+    } else if (rocks.length) {
+      // Rocks ahead (same look-ahead, plus a nearer probe): steer away from the rock centre.
+      for (let i = 0; i < rocks.length; i++) {
+        const o = rocks[i];
+        const mx = c.x + ca * 70, my = c.y + sa * 70;
+        const rr = o.r + c.radius;
+        if ((lx - o.x) ** 2 + (ly - o.y) ** 2 > rr * rr && (mx - o.x) ** 2 + (my - o.y) ** 2 > rr * rr) continue;
+        const tx = c.x - o.x, ty = c.y - o.y, td = Math.hypot(tx, ty) + 1e-6;
+        const side = (-tx * sa + ty * ca) / td;
+        inp[IN.WALL] = side >= 0 ? Math.max(side, 0.6) : Math.min(side, -0.6);
+        break;
+      }
     }
     inp[IN.MEMORY] = c._mem;
     inp[IN.BIAS] = 1;
@@ -336,10 +493,17 @@ export function step(world) {
     else if (c.x > W - c.radius) { c.x = W - c.radius; c.vx = -Math.abs(c.vx); }
     if (c.y < c.radius) { c.y = c.radius; c.vy = Math.abs(c.vy); }
     else if (c.y > H - c.radius) { c.y = H - c.radius; c.vy = -Math.abs(c.vy); }
+    if (rocks.length) pushOutOfRocks(world, c);
 
     // --- metabolism
     const t = c.genome.traits;
-    const cost = (0.9 * t.size * t.size + 2.2 * t.speed * t.speed * thrust * thrust * t.size + 0.5 * t.sense * t.sense + 0.25 * t.glow) * TICK_DT * P.metabolism;
+    let heat = 1;
+    for (let i = 0; i < vents.length; i++) {
+      const v = vents[i];
+      const dx = c.x - v.x, dy = c.y - v.y, d2 = dx * dx + dy * dy;
+      if (d2 < VENT_HEAT_RADIUS * VENT_HEAT_RADIUS) heat += VENT_HEAT * (1 - Math.sqrt(d2) / VENT_HEAT_RADIUS);
+    }
+    const cost = (0.9 * t.size * t.size + 2.2 * t.speed * t.speed * thrust * thrust * t.size + 0.5 * t.sense * t.sense + 0.25 * t.glow) * TICK_DT * P.metabolism * heat;
     c.energy -= cost;
     c.pulse *= 0.93;
     if (c._cool > 0) c._cool--;
@@ -413,6 +577,7 @@ export function step(world) {
     const child = addCreature(world, genome, clamp(p.x + Math.cos(a) * p.radius * 2, 5, W - 5), clamp(p.y + Math.sin(a) * p.radius * 2, 5, H - 5), {
       parent: p, speciesId: spId, energy: give,
     });
+    pushOutOfRocks(world, child);
     world.totals.births++;
     world.events.push({ type: 'birth', x: child.x, y: child.y, hue: child.hue, creatureId: child.id, speciesId: spId });
     if (speciated) {
@@ -443,7 +608,7 @@ export function step(world) {
 
   let anyEaten = false;
   for (const f of world.food) {
-    if (f.kind === 'carcass' && --f._decay <= 0) f._eaten = true;
+    if (f._decay !== undefined && --f._decay <= 0) f._eaten = true; // carcasses & vent food dissolve
     if (f._eaten) anyEaten = true;
   }
   if (anyEaten) world.food = world.food.filter((f) => !f._eaten);
@@ -453,6 +618,7 @@ export function step(world) {
     const genome = randomGenome(rng);
     const spId = foundSpecies(world, genome, null);
     const c = addCreature(world, genome, rng.range(50, W - 50), rng.range(50, H - 50), { speciesId: spId, energyFrac: 0.7 });
+    pushOutOfRocks(world, c);
     const sp = world.species.get(spId);
     world.events.push({ type: 'speciation', x: c.x, y: c.y, hue: sp.hue, creatureId: c.id, speciesId: spId, name: sp.name, immigrant: true });
   }
@@ -492,6 +658,7 @@ export function introduce(world, n = 5, diet) {
     const genome = randomGenome(rng, diet);
     const spId = foundSpecies(world, genome, null);
     const c = addCreature(world, genome, rng.range(50, world.width - 50), rng.range(50, world.height - 50), { speciesId: spId, energyFrac: 0.8 });
+    pushOutOfRocks(world, c);
     const sp = world.species.get(spId);
     world.events.push({ type: 'speciation', x: c.x, y: c.y, hue: sp.hue, creatureId: c.id, speciesId: spId, name: sp.name, immigrant: true });
     out.push(c);

@@ -265,6 +265,223 @@ export function drawCreatureFigure(ctx, creatureLike, x, y, scale = 1, time = 0)
   ctx.globalCompositeOperation = prevOp;
 }
 
+// ---------------------------------------------------------------- geography (rocks / vents)
+// Small deterministic PRNG so cached decorations are stable per world.
+function hashRng(seed) {
+  let a = (seed | 0) ^ 0x9e3779b9;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Smooth closed blob through the midpoints of a polygon (stays inside its hull).
+function blobPath(g, pts) {
+  const n = pts.length;
+  if (n < 3) return;
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  const m0 = mid(pts[n - 1], pts[0]);
+  g.beginPath();
+  g.moveTo(m0[0], m0[1]);
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], m = mid(p, pts[(i + 1) % n]);
+    g.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+  }
+  g.closePath();
+}
+
+const ROCK_RES = 2.5;   // sprite px per world unit
+function buildRockSprite(rock, idx) {
+  const rnd = hashRng(Math.round(rock.x * 7 + rock.y * 13 + idx * 101));
+  const pad = 30;
+  const R = rock.r * 1.08 + pad;
+  const size = Math.min(1100, Math.ceil(R * 2 * ROCK_RES));
+  const k = size / (R * 2);
+  const cv = makeCanvas(size, size);
+  const g = cv.getContext('2d');
+  g.setTransform(k, 0, 0, k, (R - rock.x) * k, (R - rock.y) * k);
+  const pts = rock.pts && rock.pts.length >= 3 ? rock.pts
+    : Array.from({ length: 10 }, (_, i) => [rock.x + Math.cos(i / 10 * TAU) * rock.r, rock.y + Math.sin(i / 10 * TAU) * rock.r]);
+  // occlusion halo: the reef darkens the water around it
+  const halo = g.createRadialGradient(rock.x, rock.y + 6, rock.r * 0.7, rock.x, rock.y + 6, rock.r + pad);
+  halo.addColorStop(0, 'rgba(0,0,6,0.6)');
+  halo.addColorStop(1, 'rgba(0,0,6,0)');
+  g.fillStyle = halo;
+  g.fillRect(rock.x - R, rock.y - R, R * 2, R * 2);
+  // basalt body, lit faintly from above
+  blobPath(g, pts);
+  const body = g.createLinearGradient(0, rock.y - rock.r, 0, rock.y + rock.r);
+  body.addColorStop(0, 'rgb(24,32,44)');
+  body.addColorStop(0.45, 'rgb(11,15,23)');
+  body.addColorStop(1, 'rgb(4,5,9)');
+  g.fillStyle = body;
+  g.fill();
+  g.save();
+  g.clip();
+  // facets: a few angular planes of slightly different tone
+  for (let i = 0; i < 7; i++) {
+    const a = rnd() * TAU, d = rnd() * rock.r * 0.7;
+    const cx = rock.x + Math.cos(a) * d, cy = rock.y + Math.sin(a) * d;
+    const s = rock.r * (0.25 + rnd() * 0.35);
+    g.beginPath();
+    for (let j = 0; j < 5; j++) {
+      const b = (j / 5) * TAU + rnd() * 0.6;
+      g[j ? 'lineTo' : 'moveTo'](cx + Math.cos(b) * s, cy + Math.sin(b) * s * 0.8);
+    }
+    g.closePath();
+    const up = cy < rock.y;
+    g.fillStyle = up ? `rgba(80,105,140,${0.05 + rnd() * 0.07})` : `rgba(0,0,0,${0.14 + rnd() * 0.16})`;
+    g.fill();
+  }
+  // cracks
+  g.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    let x = rock.x + (rnd() - 0.5) * rock.r * 0.8, y = rock.y + (rnd() - 0.5) * rock.r * 0.8;
+    let a = rnd() * TAU;
+    g.beginPath();
+    g.moveTo(x, y);
+    const segs = 3 + ((rnd() * 4) | 0);
+    for (let j = 0; j < segs; j++) {
+      a += (rnd() - 0.5) * 1.2;
+      const l = rock.r * (0.08 + rnd() * 0.14);
+      x += Math.cos(a) * l; y += Math.sin(a) * l;
+      g.lineTo(x, y);
+    }
+    g.strokeStyle = 'rgba(0,0,0,0.55)';
+    g.lineWidth = 1.6;
+    g.stroke();
+    g.strokeStyle = 'rgba(90,120,160,0.07)';
+    g.lineWidth = 0.7;
+    g.translate(0.8, 0.8); g.stroke(); g.translate(-0.8, -0.8);
+  }
+  // pitted basalt grain
+  for (let i = 0; i < rock.r * 3; i++) {
+    const a = rnd() * TAU, d = Math.sqrt(rnd()) * rock.r;
+    const x = rock.x + Math.cos(a) * d, y = rock.y + Math.sin(a) * d;
+    const light = rnd() < 0.35 && y < rock.y + rock.r * 0.2;
+    g.fillStyle = light ? `rgba(110,140,180,${0.05 + rnd() * 0.08})` : `rgba(0,0,0,${0.25 + rnd() * 0.3})`;
+    const s = 0.6 + rnd() * 1.8;
+    g.fillRect(x, y, s, s * (0.6 + rnd() * 0.6));
+  }
+  // bottom shading
+  const sh = g.createRadialGradient(rock.x, rock.y + rock.r * 0.9, 0, rock.x, rock.y + rock.r * 0.9, rock.r * 1.2);
+  sh.addColorStop(0, 'rgba(0,0,0,0.5)');
+  sh.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = sh;
+  g.fillRect(rock.x - R, rock.y - R, R * 2, R * 2);
+  g.restore();
+  // rim light (strong on top, fading below)
+  blobPath(g, pts);
+  const rim = g.createLinearGradient(0, rock.y - rock.r, 0, rock.y + rock.r);
+  rim.addColorStop(0, 'rgba(130,190,240,0.5)');
+  rim.addColorStop(0.5, 'rgba(70,120,180,0.16)');
+  rim.addColorStop(1, 'rgba(40,70,120,0.04)');
+  g.strokeStyle = rim;
+  g.lineWidth = 1.8;
+  g.stroke();
+  // bioluminescent moss specks along the edges
+  g.globalCompositeOperation = 'lighter';
+  const specks = [];
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i], q = pts[(i + 1) % n], r2 = pts[(i + 2) % n];
+    // sample along the smoothed edge (midpoint curve) and nudge slightly inward
+    const count = 2 + ((rnd() * 4) | 0);
+    for (let j = 0; j < count; j++) {
+      const t = rnd();
+      const m1x = (p[0] + q[0]) / 2, m1y = (p[1] + q[1]) / 2, m2x = (q[0] + r2[0]) / 2, m2y = (q[1] + r2[1]) / 2;
+      const u = 1 - t;
+      let x = u * u * m1x + 2 * u * t * q[0] + t * t * m2x, y = u * u * m1y + 2 * u * t * q[1] + t * t * m2y;
+      const inward = 1 + rnd() * 5;
+      const dx = rock.x - x, dy = rock.y - y, d = Math.hypot(dx, dy) || 1;
+      x += (dx / d) * inward; y += (dy / d) * inward;
+      const hue = rnd() < 0.8 ? 150 + rnd() * 40 : 270 + rnd() * 30;
+      const s = 1.2 + rnd() * 2.6;
+      const grd = g.createRadialGradient(x, y, 0, x, y, s * 2.2);
+      grd.addColorStop(0, `hsla(${hue},100%,75%,0.75)`);
+      grd.addColorStop(0.4, `hsla(${hue},100%,55%,0.22)`);
+      grd.addColorStop(1, `hsla(${hue},100%,50%,0)`);
+      g.fillStyle = grd;
+      g.fillRect(x - s * 2.2, y - s * 2.2, s * 4.4, s * 4.4);
+      if (rnd() < 0.3) specks.push({ x, y, hue, s: s * 3.5, ph: rnd() * TAU, sp: 0.6 + rnd() * 1.4 });
+    }
+  }
+  return { canvas: cv, small: downsample(cv, 0.3), x: rock.x - R, y: rock.y - R, w: R * 2, h: R * 2, r: rock.r, cx: rock.x, cy: rock.y, specks };
+}
+
+// Lower-resolution copy for zoomed-out views (cheaper to blit than shrinking the big one each frame).
+function downsample(src, f) {
+  const c = makeCanvas(Math.max(1, Math.round(src.width * f)), Math.max(1, Math.round(src.height * f)));
+  const g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+
+function buildVentShape(v, idx) {
+  const rnd = hashRng(Math.round(v.x * 11 + v.y * 17 + idx * 131));
+  const a0 = rnd() * Math.PI;
+  const arms = [];
+  for (const dir of [0, Math.PI]) {
+    const pts = [[v.x, v.y]];
+    let x = v.x, y = v.y, a = a0 + dir;
+    const L = 16 + rnd() * 18;
+    for (let j = 0; j < 5; j++) {
+      a += (rnd() - 0.5) * 0.9;
+      x += Math.cos(a) * L / 5; y += Math.sin(a) * L / 5 * 0.7;
+      pts.push([x, y]);
+    }
+    arms.push(pts);
+  }
+  // small side cracks
+  for (let i = 0; i < 3; i++) {
+    const base = arms[i % 2][1 + ((rnd() * 3) | 0)];
+    const a = rnd() * TAU, l = 5 + rnd() * 8;
+    arms.push([[base[0], base[1]], [base[0] + Math.cos(a) * l * 0.6, base[1] + Math.sin(a) * l * 0.4], [base[0] + Math.cos(a + 0.4) * l, base[1] + Math.sin(a + 0.4) * l * 0.7]]);
+  }
+  // jagged mineral crust around the mouth (pre-rendered once)
+  const crust = [];
+  const cn = 14;
+  for (let i = 0; i < cn; i++) {
+    const a = (i / cn) * TAU + (rnd() - 0.5) * 0.3;
+    const d = 26 + rnd() * 14 + (Math.abs(Math.cos(a - a0)) * 12);
+    crust.push([v.x + Math.cos(a) * d, v.y + Math.sin(a) * d * 0.72]);
+  }
+  const pad = 70, R = 70;
+  const k = 2.5, size = Math.ceil(R * 2 * k);
+  const cv = makeCanvas(size, size);
+  const g = cv.getContext('2d');
+  g.setTransform(k, 0, 0, k, (R - v.x) * k, (R - v.y) * k);
+  const shade = g.createRadialGradient(v.x, v.y, 10, v.x, v.y, pad);
+  shade.addColorStop(0, 'rgba(0,0,0,0.5)');
+  shade.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = shade;
+  g.fillRect(v.x - R, v.y - R, R * 2, R * 2);
+  blobPath(g, crust);
+  const body = g.createRadialGradient(v.x, v.y, 2, v.x, v.y, 44);
+  body.addColorStop(0, 'rgb(46,22,10)');
+  body.addColorStop(0.35, 'rgb(20,12,10)');
+  body.addColorStop(1, 'rgb(7,7,10)');
+  g.fillStyle = body;
+  g.fill();
+  g.strokeStyle = `hsla(${v.hue ?? 40},70%,40%,0.25)`;
+  g.lineWidth = 1.2;
+  g.stroke();
+  // mineral nubs (chimney stubs) catching warm light from below
+  for (let i = 0; i < 7; i++) {
+    const a = rnd() * TAU, d = 10 + rnd() * 22;
+    const x = v.x + Math.cos(a) * d, y = v.y + Math.sin(a) * d * 0.72, r = 2 + rnd() * 4;
+    const ng = g.createRadialGradient(x, y + r * 0.4, 0, x, y, r);
+    ng.addColorStop(0, `hsla(${v.hue ?? 40},80%,30%,0.9)`);
+    ng.addColorStop(1, 'rgba(8,7,9,0.95)');
+    g.fillStyle = ng;
+    g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
+  }
+  return { arms, emit: arms[0].concat(arms[1]), bub: 0, crust: { canvas: cv, small: downsample(cv, 0.3), x: v.x - R, y: v.y - R, s: R * 2 } };
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const sprites = buildSprites();
@@ -287,6 +504,13 @@ export function createRenderer(canvas) {
   let pIdx = 0;
   const rings = [];
   let eatBudget = 0;
+
+  // geography caches (rebuilt when the world object / its rocks change)
+  let rockCacheWorld = null, rockCacheRocks = null, rockSprites = [];
+  const ventShapes = new WeakMap();
+  const bubbles = [];
+  const MAX_BUBBLES = 220;
+  let seasonTint = 0, seasonTintWorld = null, seasonFlash = 0, seasonFlashHue = 130;
 
   // ---------- sizing ----------
   let vignette = null, vignetteKey = '';
@@ -482,6 +706,9 @@ export function createRenderer(canvas) {
           addRing(x, y, 220, 140, 3.0, 1.5, 0.45);
           burst(x, y, hue, 16, 18, 2.6, 4);
           break;
+        case 'season':
+          seasonFlash = 1; seasonFlashHue = hue;
+          break;
         case 'bloom':
           for (let i = 0; i < 26; i++) {
             const a = Math.random() * TAU, s = 6 + Math.random() * 30;
@@ -613,6 +840,164 @@ export function createRenderer(canvas) {
     ctx.setLineDash([]);
   }
 
+  // ---------- geography ----------
+  function drawSeasonTint(world) {
+    const s = world && world.season;
+    const target = s && s.enabled !== false ? clamp(((s.plankton ?? 1) - 1) / 0.55, -1, 1) : 0;
+    if (seasonTintWorld !== world) { seasonTintWorld = world; seasonTint = target; }
+    seasonTint = lerp(seasonTint, target, 0.02);
+    seasonFlash = Math.max(0, seasonFlash - 0.006);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (seasonTint > 0.01) {          // Bloom: faint green wash
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(4,26,14,${(0.55 * seasonTint).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    } else if (seasonTint < -0.01) {  // Scarcity: colder, darker water
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = `rgba(0,4,24,${(0.26 * -seasonTint).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (seasonFlash > 0) {            // gentle wash of colour when a season turns
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `hsla(${seasonFlashHue},70%,40%,${(0.07 * Math.sin(seasonFlash * Math.PI)).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawRocks(world, view) {
+    const rocks = world.rocks;
+    if (!rocks || !rocks.length) return;
+    if (rockCacheWorld !== world || rockCacheRocks !== rocks || rockSprites.length !== rocks.length) {
+      rockCacheWorld = world; rockCacheRocks = rocks;
+      rockSprites = rocks.map(buildRockSprite);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    const lowRes = camera.zoom * dpr < 0.7;
+    for (const r of rockSprites) {
+      if (r.x + r.w < view.x0 || r.x > view.x1 || r.y + r.h < view.y0 || r.y > view.y1) continue;
+      ctx.drawImage(lowRes ? r.small : r.canvas, r.x, r.y, r.w, r.h);
+    }
+    // a few moss specks breathe
+    ctx.globalCompositeOperation = 'lighter';
+    for (const r of rockSprites) {
+      if (r.x + r.w < view.x0 || r.x > view.x1 || r.y + r.h < view.y0 || r.y > view.y1) continue;
+      for (const p of r.specks) {
+        const a = 0.5 + 0.5 * Math.sin(time * p.sp + p.ph);
+        ctx.globalAlpha = 0.12 + 0.4 * a * a;
+        ctx.drawImage(sprites.glow[hueIdx(p.hue)], p.x - p.s, p.y - p.s, p.s * 2, p.s * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function strokeArms(arms) {
+    ctx.beginPath();
+    for (const pts of arms) {
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    }
+    ctx.stroke();
+  }
+
+  function drawVents(world, view, dt) {
+    const vents = world.vents;
+    if (!vents || !vents.length) return;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (let vi = 0; vi < vents.length; vi++) {
+      const v = vents[vi];
+      const R = (v.r || 140) * 1.3;
+      if (v.x + R < view.x0 || v.x - R > view.x1 || v.y + R < view.y0 || v.y - R > view.y1) continue;
+      let shape = ventShapes.get(v);
+      if (!shape) { shape = buildVentShape(v, vi); ventShapes.set(v, shape); }
+      const out = clamp(v.output ?? 1, 0, 1);
+      const flick = 0.85 + 0.15 * Math.sin(time * 7.3 + vi * 2.1) * Math.sin(time * 3.1 + vi);
+      const hi = hueIdx(v.hue ?? 40);
+      // wide warm haze over the feeding ground
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.17 + 0.14 * out;
+      ctx.drawImage(sprites.soft[hi], v.x - R, v.y - R, R * 2, R * 2);
+      const R2 = R * 0.45;
+      ctx.globalAlpha = 0.12 + 0.12 * out;
+      ctx.drawImage(sprites.soft[hi], v.x - R2, v.y - R2, R2 * 2, R2 * 2);
+      // shimmering heat column rising from the mouth
+      for (let k = 0; k < 4; k++) {
+        const t = mod(time * 0.35 + k / 4, 1);
+        const s = 26 + t * 40;
+        ctx.globalAlpha = (0.09 + 0.07 * out) * Math.sin(t * Math.PI);
+        const x = v.x + Math.sin(time * 1.7 + k * 1.9) * (4 + t * 10);
+        ctx.drawImage(sprites.soft[hi], x - s, v.y - t * 90 - s * 0.8, s * 2, s * 1.6);
+      }
+      // mineral crust
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.drawImage(camera.zoom * dpr < 0.7 ? shape.crust.small : shape.crust.canvas, shape.crust.x, shape.crust.y, shape.crust.s, shape.crust.s);
+      // fissure: dark crust, then molten glow
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = 'rgb(6,4,4)';
+      ctx.lineWidth = 6;
+      strokeArms(shape.arms);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = (0.45 + 0.45 * out) * flick;
+      ctx.strokeStyle = `hsl(${(v.hue ?? 40) - 12},100%,45%)`;
+      ctx.lineWidth = 3.2;
+      strokeArms(shape.arms);
+      ctx.globalAlpha = (0.4 + 0.5 * out) * flick;
+      ctx.strokeStyle = `hsl(${(v.hue ?? 40) + 8},100%,78%)`;
+      ctx.lineWidth = 1.1;
+      strokeArms(shape.arms);
+      // hot mouth
+      const cs = 22 + 14 * out;
+      ctx.globalAlpha = (0.45 + 0.4 * out) * flick;
+      ctx.drawImage(sprites.glow[hi], v.x - cs, v.y - cs, cs * 2, cs * 2);
+      // spawn rising bubbles while on screen
+      shape.bub += dt * (3 + 7 * out);
+      while (shape.bub >= 1) {
+        shape.bub -= 1;
+        const p = shape.emit[(Math.random() * shape.emit.length) | 0];
+        const spark = Math.random() < 0.3;
+        const b = { x: p[0], y: p[1], vy: -(18 + Math.random() * 26) * (spark ? 0.6 : 1), life: (2.5 + Math.random() * 2.5) * (spark ? 0.6 : 1), max: 0, ph: Math.random() * TAU, s: spark ? 1.4 + Math.random() * 1.6 : 1.2 + Math.random() * 2.4, x0: p[0], hue: spark ? hi : -1 };
+        b.max = b.life;
+        if (bubbles.length < MAX_BUBBLES) bubbles.push(b);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawBubbles(dt, view) {
+    if (!bubbles.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    const img = sprites.snow;
+    const minS = 1 / camera.zoom;
+    let w = 0;
+    for (let i = 0; i < bubbles.length; i++) {
+      const b = bubbles[i];
+      b.life -= dt;
+      if (b.life <= 0) continue;
+      bubbles[w++] = b;
+      b.vy *= 1 + dt * 0.15;               // accelerate gently as they rise
+      b.y += b.vy * dt;
+      b.ph += dt * 3;
+      const x = b.x0 + Math.sin(b.ph) * (2 + (1 - b.life / b.max) * 6);
+      if (x < view.x0 || x > view.x1 || b.y < view.y0 || b.y > view.y1) continue;
+      const k = b.life / b.max;
+      const s = Math.max(minS, b.s * (1.3 - 0.5 * k));
+      if (b.hue >= 0) {            // ember spark
+        ctx.globalAlpha = Math.min(1, (1 - k) * 5) * k;
+        ctx.drawImage(sprites.glow[b.hue], x - s * 1.5, b.y - s * 1.5, s * 3, s * 3);
+      } else {                     // bubble: soft body + bright rim glint
+        ctx.globalAlpha = Math.min(1, (1 - k) * 4) * k * 0.55;
+        ctx.drawImage(img, x - s * 2, b.y - s * 2, s * 4, s * 4);
+        ctx.globalAlpha *= 1.4;
+        ctx.drawImage(img, x - s * 0.9, b.y - s * 1.1, s, s);
+      }
+    }
+    bubbles.length = w;
+    ctx.globalAlpha = 1;
+  }
+
   function drawFood(world, view) {
     const food = world.food;
     if (!food || !food.length) return;
@@ -632,6 +1017,12 @@ export function createRenderer(canvas) {
         ctx.globalAlpha = 0.55;
         const c = s * 0.3;
         ctx.drawImage(sprites.ember[(id + 3) % 6], x - c, y - c, c * 2, c * 2);
+      } else if (f.kind === 'vent') {
+        // warm amber twinkle: quicker, sharper flicker than plankton
+        const tw = 0.5 + 0.5 * Math.sin(time * (3.5 + (id % 5) * 0.6) + id * 2.399);
+        const s = Math.max(minPx * 2.4, 4 + tw * 3.5);
+        ctx.globalAlpha = 0.4 + tw * 0.55;
+        ctx.drawImage(sprites.glow[hueIdx((f.hue ?? 40) - 6)], x - s, y - s, s * 2, s * 2);
       } else {
         const tw = 0.5 + 0.5 * Math.sin(time * (2 + (id % 7) * 0.37) + id * 1.618);
         const s = Math.max(minPx * 2.2, 4.5 + tw * 2.5);
@@ -807,6 +1198,7 @@ export function createRenderer(canvas) {
     }
 
     drawBackground(world);
+    if (world) drawSeasonTint(world);
     drawSnow(dt);
     if (!world) { drawVignette(); return; }
 
@@ -819,7 +1211,10 @@ export function createRenderer(canvas) {
     setWorldTransform();
     drawLight(world, view);
     drawBounds(world);
+    drawVents(world, view, dt);
+    drawRocks(world, view);
     drawFood(world, view);
+    drawBubbles(dt, view);
 
     // update per-creature animation state & cull
     const visible = [];

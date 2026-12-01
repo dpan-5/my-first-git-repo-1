@@ -9,7 +9,7 @@ import { createFieldGuide } from './fieldguide/fieldguide.js';
 import { createDirector } from './cinema/director.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
-import { saveToFile, loadFromFile, autosave, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
+import { saveToFile, loadFromFile, autosave, autosaveSync, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
 
 const params = new URLSearchParams(location.search);
 const initialSeed = params.has('seed') ? (parseInt(params.get('seed'), 10) || 1) : (Math.random() * 1e9) | 0;
@@ -101,6 +101,7 @@ function reset(seed) {
 function swapWorld(w) {
   state.world = w;
   acc = 0;
+  tree.update(w);
   select(null);
   setFollow(null);
   ui.setWorld(state.world);
@@ -130,7 +131,23 @@ function selectSpecies(id) {
 }
 
 // ---- pointer: click (not drag) on canvas
+// Track whole gestures so pinches, non-left buttons and the click that exits
+// cinema mode never count as a tap. Registered at load, so it runs before the
+// director's own (later-registered) window capture listener.
+const gesture = { active: 0, multi: false, ignore: false };
+window.addEventListener('pointerdown', (e) => {
+  if (e.target !== canvas) return;
+  if (gesture.active === 0) { gesture.multi = false; gesture.ignore = director.enabled || (e.pointerType === 'mouse' && e.button !== 0); }
+  gesture.active++;
+  if (gesture.active > 1) gesture.multi = true;
+}, true);
+const endPointer = () => { gesture.active = Math.max(0, gesture.active - 1); };
+canvas.addEventListener('pointercancel', endPointer);
+
 canvas.addEventListener('pointerup', (e) => {
+  endPointer();
+  if (gesture.active > 0 || gesture.multi || gesture.ignore) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
   if (!state.started || renderer.wasDrag()) return;
   const r = canvas.getBoundingClientRect();
   const p = renderer.screenToWorld(e.clientX - r.left, e.clientY - r.top);
@@ -154,13 +171,20 @@ canvas.addEventListener('pointermove', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!state.started) return;
   const k = e.key.toLowerCase();
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (k === 'c') { if (state.started) director.toggle(); e.preventDefault(); }
   if (k === 'j') { chronPanel.toggle(); e.preventDefault(); }
   if (k === 'g') { guide.toggle(selectedSpeciesId()); e.preventDefault(); }
-  if (e.key === 'Escape') { if (tree.visible) tree.hide(); else { select(null); setFollow(null); } }
+  if (e.key === 'Escape') {
+    if (e.defaultPrevented) return;
+    if (tree.visible) tree.hide();
+    else if (chronPanel.visible) chronPanel.hide();
+    else if (controls.visible) controls.hide();
+    else { select(null); setFollow(null); }
+  }
 });
 
 // ---- persistence
@@ -187,8 +211,14 @@ function doAutosave() {
   autosave(state.world);
 }
 setInterval(doAutosave, 30000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) doAutosave(); });
-window.addEventListener('pagehide', doAutosave);
+// On hide/close the page may die before async gzip finishes, so write synchronously.
+function doAutosaveSync() {
+  if (!state.started) return;
+  lastAutosaveTick = state.world.tick;
+  autosaveSync(state.world);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) doAutosaveSync(); });
+window.addEventListener('pagehide', doAutosaveSync);
 try { ui.setResumeInfo?.(autosaveInfo()); } catch { /* storage unavailable */ }
 
 window.addEventListener('keydown', (e) => {

@@ -188,29 +188,30 @@ function drawPlate(ctx, sp, ox, oy, w, h, time, pulse, opts = {}) {
 // ---------------------------------------------------------------- styles
 const CSS = `
 .ld-guide-root{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
-  background:rgba(0,4,10,.55);opacity:0;pointer-events:none;transition:opacity .22s ease;
-  font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#cfe6ea}
+  background:rgba(1,6,12,.55);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .22s ease,visibility 0s .22s;
+  font:14px/1.45 var(--font,system-ui,-apple-system,"Segoe UI",sans-serif);color:#cfe6ea}
 .ld-guide-root [hidden]{display:none!important}
-.ld-guide-root.ld-guide-open{opacity:1;pointer-events:auto}
+.ld-guide-root.ld-guide-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .22s ease}
 .ld-guide-modal{position:relative;width:min(1240px,calc(100vw - 48px));height:min(820px,calc(100vh - 48px));
   display:grid;grid-template-columns:290px 1fr;grid-template-rows:auto 1fr;
-  background:linear-gradient(160deg,rgba(10,26,36,.86),rgba(4,12,20,.9));
-  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);
-  border:1px solid rgba(110,230,215,.22);border-radius:14px;overflow:hidden;
-  box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 1px 0 rgba(180,255,245,.06);
+  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));
+  -webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
+  border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:var(--r,14px);overflow:hidden;
+  box-shadow:var(--ld-panel-shadow,0 30px 80px rgba(0,0,0,.6));
   transform:translateY(8px) scale(.99);transition:transform .25s ease}
 .ld-guide-open .ld-guide-modal{transform:none}
-.ld-guide-head{grid-column:1/-1;display:flex;align-items:center;gap:18px;padding:12px 16px 12px 20px;
-  border-bottom:1px solid rgba(110,230,215,.16)}
-.ld-guide-title{font:italic 400 21px/1 Georgia,"Iowan Old Style","Palatino Linotype",serif;color:#e8f6f4;letter-spacing:.01em;white-space:nowrap}
-.ld-guide-title small{font:500 10px/1 system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#7fb5b4;margin-left:10px;font-style:normal}
+.ld-guide-head{grid-column:1/-1;display:flex;align-items:center;gap:14px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;
+  border-bottom:1px solid rgba(130,222,255,.10)}
+.ld-guide-title{display:flex;align-items:center;gap:10px;font:600 11.5px/1.2 var(--font,system-ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2,#9db8cb);white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ld-guide-title::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:#6ee6d7;box-shadow:0 0 10px rgba(110,230,215,.8)}
+.ld-guide-title small{font:400 10.5px/1 var(--mono,ui-monospace,monospace);letter-spacing:.04em;text-transform:none;color:var(--ink-3,#64819a)}
 .ld-guide-tabs{display:flex;gap:4px;margin-left:auto}
-.ld-guide-tab,.ld-guide-btn,.ld-guide-close{appearance:none;border:1px solid rgba(110,230,215,.22);background:rgba(110,230,215,.04);
-  color:#bfe3e2;font:500 12px/1 system-ui,sans-serif;letter-spacing:.06em;padding:8px 12px;border-radius:7px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.ld-guide-tab:hover,.ld-guide-btn:hover,.ld-guide-close:hover{background:rgba(110,230,215,.12);color:#fff}
+.ld-guide-tab,.ld-guide-btn,.ld-guide-close{appearance:none;border:1px solid var(--line-2,rgba(130,222,255,.26));background:rgba(130,222,255,.06);
+  color:var(--ink-2,#9db8cb);font:500 12px/1 var(--font,system-ui,sans-serif);letter-spacing:.04em;min-height:var(--ld-close,32px);padding:0 12px;border-radius:var(--r-sm,9px);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.ld-guide-tab:hover,.ld-guide-btn:hover,.ld-guide-close:hover{background:rgba(130,222,255,.14);border-color:rgba(130,222,255,.45);color:#def1fb}
 .ld-guide-tab[aria-selected="true"]{background:rgba(110,230,215,.16);border-color:rgba(110,230,215,.5);color:#fff}
-.ld-guide-close{padding:7px 10px;font-size:15px;line-height:1}
-.ld-guide-tab:focus-visible,.ld-guide-btn:focus-visible,.ld-guide-close:focus-visible,.ld-guide-item:focus-visible,.ld-guide-link:focus-visible,.ld-guide-rec:focus-visible{outline:2px solid rgba(110,230,215,.7);outline-offset:1px}
+.ld-guide-close{flex:none;width:var(--ld-close,32px);height:var(--ld-close,32px);padding:0;font:18px/1 system-ui,sans-serif}
+.ld-guide-tab:focus-visible,.ld-guide-btn:focus-visible,.ld-guide-close:focus-visible,.ld-guide-item:focus-visible,.ld-guide-link:focus-visible,.ld-guide-rec:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
 .ld-guide-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid rgba(110,230,215,.14)}
 .ld-guide-search{margin:12px 12px 6px;padding:9px 11px;border-radius:8px;border:1px solid rgba(110,230,215,.2);
   background:rgba(0,10,16,.55);color:#e6f6f4;font:13px system-ui,sans-serif;outline:none}
@@ -271,8 +272,11 @@ const CSS = `
 @media (max-width:820px){
   .ld-guide-modal{width:100vw;height:100%;border-radius:0;border:0;grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
   .ld-guide-root{background:rgba(0,4,10,.9)}
-  .ld-guide-head{gap:10px;padding:10px 12px 10px 16px}
-  .ld-guide-title{font-size:18px}.ld-guide-title small{display:none}
+  .ld-guide-head{gap:8px;padding:8px 8px 8px 14px}
+  .ld-guide-title small{display:none}
+  .ld-guide-tab{min-height:40px}
+  .ld-guide-item{min-height:40px}
+  .ld-guide-search{min-height:40px}
   .ld-guide-side{border-right:0;border-bottom:1px solid rgba(110,230,215,.14);max-height:30vh}
   .ld-guide-search{margin:10px 12px 4px}
   .ld-guide-plate{grid-template-columns:1fr}
@@ -303,12 +307,12 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
   root.innerHTML = `
     <div class="ld-guide-modal">
       <header class="ld-guide-head">
-        <div class="ld-guide-title">Field Guide to the Deep<small>Lumen Deep</small></div>
+        <h2 class="ld-guide-title" style="margin:0">Field Guide<small>species of this sea</small></h2>
         <div class="ld-guide-tabs" role="tablist">
           <button class="ld-guide-tab" role="tab" data-tab="plates" aria-selected="true">Plates</button>
           <button class="ld-guide-tab" role="tab" data-tab="records" aria-selected="false">Records</button>
         </div>
-        <button class="ld-guide-close" aria-label="Close field guide" title="Close (Esc)">✕</button>
+        <button class="ld-guide-close" type="button" aria-label="Close field guide" title="Close (Esc)">&times;</button>
       </header>
       <aside class="ld-guide-side">
         <input class="ld-guide-search" type="search" placeholder="Search species…" aria-label="Search species" spellcheck="false">
@@ -323,6 +327,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
         <section class="ld-guide-recs" hidden></section>
       </main>
     </div>`;
+  root.inert = true;
   container.appendChild(root);
 
   const $ = (sel) => root.querySelector(sel);
@@ -668,11 +673,29 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
   // Swallow keys while open so the sim's shortcuts (Space, 1–5, F…) don't fire; Esc closes.
   window.addEventListener('keydown', (e) => {
     if (!visible) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // let Ctrl+S / Ctrl+O reach the app
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); hide(); return; }
+    if (e.key === 'Tab') {
+      // loose focus trap: wrap Tab within the dialog
+      const f = [...root.querySelectorAll('button, input, [tabindex]:not([tabindex="-1"])')].filter((n) => n.offsetParent !== null);
+      if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (!root.contains(document.activeElement) || (e.shiftKey ? i <= 0 : i === f.length - 1)) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        f[e.shiftKey ? f.length - 1 : 0].focus();
+      }
+      return;
+    }
     if (e.target === search) { e.stopImmediatePropagation(); return; }
     if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.metaKey && !e.altKey) return; // let host toggle
     if (e.key.length === 1 || e.key === ' ') e.stopImmediatePropagation();
   }, true);
+
+  // Layout convention (see style.css header): on compact screens yield to other panels.
+  const COMPACT = matchMedia('(max-width: 1199px)');
+  window.addEventListener('ld:panel-open', (e) => {
+    if (e.detail !== 'guide' && e.detail !== 'inspector' && visible && COMPACT.matches) hide();
+  });
 
   // ---------- public ----------
   function update(w) {
@@ -688,7 +711,9 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
   function show(speciesId) {
     if (!visible) lastFocus = document.activeElement;
     visible = true;
+    root.inert = false;
     root.classList.add('ld-guide-open');
+    window.dispatchEvent(new CustomEvent('ld:panel-open', { detail: 'guide' }));
     if (speciesId != null && world && world.species.has(speciesId)) { selectedId = speciesId; setTab('plates'); }
     ensureSelection();
     lastUpdate = -Infinity;
@@ -703,6 +728,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     if (!visible) return;
     visible = false;
     root.classList.remove('ld-guide-open');
+    root.inert = true;
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
     if (lastFocus && lastFocus.focus) lastFocus.focus({ preventScroll: true });

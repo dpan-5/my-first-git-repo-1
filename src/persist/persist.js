@@ -92,6 +92,19 @@ export function loadFromFile() {
 }
 
 // ---------------------------------------------------------------- autosave
+// Synchronous variant for pagehide/visibilitychange, when async work may never finish.
+export function autosaveSync(world) {
+  try {
+    const data = 'json:' + JSON.stringify(serializeWorld(world));
+    if (data.length > AUTOSAVE_MAX_CHARS) return false;
+    localStorage.setItem(AUTOSAVE_KEY, data);
+    localStorage.setItem(AUTOSAVE_INFO_KEY, JSON.stringify({ tick: world.tick, seed: world.seed, savedAt: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function autosave(world) {
   try {
     const json = JSON.stringify(serializeWorld(world));
