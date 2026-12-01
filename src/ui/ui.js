@@ -161,11 +161,75 @@ export function createUI(opts = {}) {
   const helpBtn = el('button', { class: 'icon-btn help-btn', 'aria-label': 'Keyboard shortcuts (?)', title: 'Shortcuts · ?' }, '?');
   const helpWrap = el('div', { class: 'pop-anchor' }, helpBtn, helpPop);
 
+  // ---------- phone "More" sheet (< 700px) ----------
+  // The phone bar keeps pause / speed / tool / sound; every panel, reset, save and load move
+  // into a bottom sheet. Both nodes are display:none at >= 700px (style.css, end of file).
+  const toolToggle = el('button', { class: 'icon-btn tool-toggle', 'aria-label': 'Switch to Feed tool (F)', title: 'Inspect / Feed tool' });
+  toolToggle.addEventListener('click', () => call('onToolChange', state.tool === 'feed' ? 'inspect' : 'feed'));
+  const moreBtn = el('button', { class: 'icon-btn more-btn', 'aria-label': 'More: panels, reset, save, load', title: 'More', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', 'aria-controls': 'ld-more-sheet',
+    html: `<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg><span class="more-dot" aria-hidden="true"></span>` });
+  const moreItems = {};
+  const moreGrid = el('div', { class: 'more-grid', role: 'group', 'aria-label': 'Panels' });
+  const moreActions = el('div', { class: 'more-actions', role: 'group', 'aria-label': 'Dive' });
+  const moreItem = (key, label, ico, fn, ariaLabel, into = moreGrid) => {
+    const b = el('button', { class: 'more-item', 'data-name': key, 'aria-label': ariaLabel || label, html: icon(ico) + `<span class="more-label">${label}</span>` });
+    b.addEventListener('click', () => { setMoreOpen(false, false); fn(); });
+    moreItems[key] = b;
+    into.append(b);
+    return b;
+  };
+  const MORE_LABELS = { tree: 'Tree', controls: 'Environment', chronicle: 'Chronicle', guide: 'Field guide', lab: 'Genome lab', challenges: 'Challenges', timeline: 'Timeline', lens: 'Lenses', cinema: 'Cinema' };
+  for (const [name, title, , , ico] of PANEL_BTNS) {
+    const b = moreItem(name, MORE_LABELS[name] || title, ico, () => {
+      if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
+      else if (name === 'tree') call('onToggleTree');
+    }, title);
+    setAttr(b, 'aria-pressed', 'false');
+  }
+  moreItem('photo', 'Photo', 'camera', () => call('onTogglePanel', 'photo'), 'Photo mode', moreActions);
+  moreItem('reset', 'Reset', 'reset', () => openPop(resetWrap, true), 'Reset world (choose a seed)', moreActions);
+  if (opts.onSave) moreItem('save', 'Save', 'save', () => call('onSave'), 'Save dive', moreActions);
+  if (opts.onLoad) moreItem('load', 'Load', 'load', () => call('onLoad'), 'Load dive', moreActions);
+  const moreClose = el('button', { class: 'more-close', 'aria-label': 'Close', html: icon('close') });
+  const moreSheet = el('div', { class: 'more-sheet', id: 'ld-more-sheet', role: 'dialog', 'aria-label': 'More', 'aria-hidden': 'true' },
+    el('div', { class: 'more-head' }, el('h2', { class: 'more-title' }, 'More'), moreClose), moreGrid, moreActions);
+  const moreScrim = el('div', { class: 'more-scrim', 'aria-hidden': 'true' });
+  const moreRoot = el('div', { class: 'more-root' }, moreScrim, moreSheet);
+  document.body.append(moreRoot);
+  const moreOpen = () => moreRoot.classList.contains('open');
+  function setMoreOpen(open, restoreFocus = true) {
+    if (open === moreOpen()) return;
+    setClass(moreRoot, 'open', open);
+    setAttr(moreSheet, 'aria-hidden', String(!open));
+    setAttr(moreBtn, 'aria-expanded', String(open));
+    if (open) {
+      openPop(null, false);
+      announce('more');
+      requestAnimationFrame(() => { const f = moreGrid.querySelector('.more-item'); if (f) f.focus({ preventScroll: true }); });
+    } else if (restoreFocus && moreSheet.contains(document.activeElement)) moreBtn.focus({ preventScroll: true });
+    else if (moreSheet.contains(document.activeElement)) document.activeElement.blur();
+  }
+  moreBtn.addEventListener('click', () => setMoreOpen(!moreOpen()));
+  moreClose.addEventListener('click', () => setMoreOpen(false));
+  moreScrim.addEventListener('click', () => setMoreOpen(false, false));
+  window.addEventListener(PANEL_EVENT, (e) => { if (e.detail !== 'more') setMoreOpen(false, false); });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && moreOpen()) { e.preventDefault(); e.stopImmediatePropagation(); setMoreOpen(false); }
+  }, true);
+  moreSheet.addEventListener('keydown', (e) => {   // keep Tab inside the open sheet
+    if (e.key !== 'Tab') return;
+    const f = [...moreSheet.querySelectorAll('button')];
+    const i = f.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+  });
+  if (mq.addEventListener) mq.addEventListener('change', () => { if (!mq.matches) setMoreOpen(false, false); });
+
   const topbar = el('header', { class: 'topbar glass' },
     el('div', { class: 'brand' }, el('span', { class: 'brand-mark', 'aria-hidden': 'true' }), el('span', { class: 'brand-name' }, 'Lumen Deep')),
     el('div', { class: 'stats' }, statTime.node, statPop.node, statSp.node, seasonDial.node, statFps.node),
     el('div', { class: 'controls' },
-      pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, saveBtn, loadBtn, resetWrap, helpWrap));
+      pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, toolToggle, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, saveBtn, loadBtn, resetWrap, helpWrap, moreBtn));
   root.append(topbar);
 
   // --ld-top: every panel (ours and the injected modules') sits just under the top bar,
@@ -443,6 +507,10 @@ export function createUI(opts = {}) {
     setClass(root, 'is-paused', s.paused);
     SPEEDS.forEach((v, i) => { setClass(speedBtns[i], 'active', v === s.speed); setAttr(speedBtns[i], 'aria-pressed', String(v === s.speed)); });
     for (const [t, b] of Object.entries(toolBtns)) { setClass(b, 'active', t === s.tool); setAttr(b, 'aria-pressed', String(t === s.tool)); }
+    const tt = s.tool === 'feed' ? FEED_ICO : INSPECT_ICO;
+    toolToggle.innerHTML !== tt && (toolToggle.innerHTML = tt);
+    setClass(toolToggle, 'is-feed', s.tool === 'feed');
+    setAttr(toolToggle, 'aria-label', s.tool === 'feed' ? 'Feed tool on. Switch to Inspect tool (I)' : 'Inspect tool on. Switch to Feed tool (F)');
     const aud = s.audioOn ? SOUND_ON : SOUND_OFF;
     audioBtn.innerHTML !== aud && (audioBtn.innerHTML = aud);
     setClass(audioBtn, 'active', !!s.audioOn);
@@ -540,10 +608,17 @@ export function createUI(opts = {}) {
       state = { ...state, ...s };
       if (prev.paused !== state.paused || prev.speed !== state.speed || prev.tool !== state.tool ||
           prev.audioOn !== state.audioOn || prev.following !== state.following || prevTool === null) syncControls();
-      if (state.panels) for (const k in panelBtns) {
-        const on = !!state.panels[k];
-        setClass(panelBtns[k], 'active', on);
-        setAttr(panelBtns[k], 'aria-pressed', String(on));
+      if (state.panels) {
+        let anyOn = false;
+        for (const k in panelBtns) {
+          const on = !!state.panels[k];
+          anyOn = anyOn || on;
+          setClass(panelBtns[k], 'active', on);
+          setAttr(panelBtns[k], 'aria-pressed', String(on));
+          setClass(moreItems[k], 'active', on);
+          setAttr(moreItems[k], 'aria-pressed', String(on));
+        }
+        setClass(moreBtn, 'has-active', anyOn);
       }
       if (prev.selectedId !== state.selectedId && state.selectedId == null && inspector.current) {
         inspector.clear();
@@ -653,6 +728,8 @@ const SEASON_TAILS = {
 
 const PLAY = icon('play');
 const PAUSE = icon('pause');
+const INSPECT_ICO = icon('inspect');
+const FEED_ICO = icon('feed');
 const SOUND_ON = icon('soundOn');
 const SOUND_OFF = icon('soundOff');
 
