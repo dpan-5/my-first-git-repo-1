@@ -1,0 +1,856 @@
+// Lumen Deep — canvas renderer + camera.
+// createRenderer(canvas) -> see SPEC.md "Renderer".
+
+const HUE_BUCKETS = 36;
+const SPRITE = 64;              // glow sprite size (px)
+const MAX_PARTICLES = 800;
+const MAX_RINGS = 80;
+const ZOOM_MIN = 0.25, ZOOM_MAX = 4;
+const TAU = Math.PI * 2;
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const mod = (a, n) => ((a % n) + n) % n;
+const hueIdx = (h) => mod(Math.round(((h || 0) / 360) * HUE_BUCKETS), HUE_BUCKETS);
+
+function makeCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  return c;
+}
+
+// Radial glow sprite: bright core falling off to transparent.
+function makeGlow(hue, sat, light, coreWhite) {
+  const c = makeCanvas(SPRITE, SPRITE);
+  const g = c.getContext('2d');
+  const m = SPRITE / 2;
+  const grd = g.createRadialGradient(m, m, 0, m, m, m);
+  if (coreWhite) grd.addColorStop(0, `hsla(${hue},${sat}%,${Math.min(96, light + 30)}%,1)`);
+  else grd.addColorStop(0, `hsla(${hue},${sat}%,${light + 10}%,0.9)`);
+  grd.addColorStop(0.12, `hsla(${hue},${sat}%,${light}%,0.7)`);
+  grd.addColorStop(0.35, `hsla(${hue},${sat}%,${light - 10}%,0.22)`);
+  grd.addColorStop(0.65, `hsla(${hue},${sat}%,${light - 20}%,0.06)`);
+  grd.addColorStop(1, `hsla(${hue},${sat}%,${light - 25}%,0)`);
+  g.fillStyle = grd;
+  g.fillRect(0, 0, SPRITE, SPRITE);
+  return c;
+}
+
+function buildSprites() {
+  const glow = [], soft = [], ember = [];
+  for (let i = 0; i < HUE_BUCKETS; i++) {
+    const h = (i * 360) / HUE_BUCKETS;
+    glow.push(makeGlow(h, 100, 58, true));
+    soft.push(makeGlow(h, 90, 62, false));
+  }
+  for (let i = 0; i < 6; i++) ember.push(makeGlow(350 + i * 4, 80, 38, false));
+  // neutral white speck for marine snow
+  const snow = makeCanvas(16, 16);
+  {
+    const g = snow.getContext('2d');
+    const grd = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+    grd.addColorStop(0, 'rgba(220,235,255,1)');
+    grd.addColorStop(0.4, 'rgba(180,210,255,0.35)');
+    grd.addColorStop(1, 'rgba(160,200,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, 16, 16);
+  }
+  return { glow, soft, ember, snow };
+}
+
+export function createRenderer(canvas) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const sprites = buildSprites();
+  canvas.style.touchAction = 'none';
+
+  let dpr = 1, W = 1, H = 1;           // W,H in CSS px
+  const camera = { x: 0, y: 0, zoom: 1 };
+  let fittedFor = null;                  // "w x h" of world we last auto-fit to
+  let userMoved = false;
+  let followId = null, selectedId = null, hoverId = null;
+  let time = 0, frame = 0;
+  let lastWorld = null;
+  let followListener = null;
+
+  const anim = new Map();                // creature id -> { phase, trail[], seen, tAcc }
+  const particles = [];
+  let pIdx = 0;
+  const rings = [];
+  let eatBudget = 0;
+
+  // ---------- sizing ----------
+  let vignette = null, vignetteKey = '';
+  function resize() {
+    const cw = Math.max(1, canvas.clientWidth || window.innerWidth);
+    const ch = Math.max(1, canvas.clientHeight || window.innerHeight);
+    const d = Math.min(window.devicePixelRatio || 1, 2.5);
+    if (cw === W && ch === H && d === dpr && canvas.width === Math.round(cw * d)) return;
+    const firstOrUnmoved = !userMoved;
+    W = cw; H = ch; dpr = d;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    initSnow();
+    if (firstOrUnmoved && lastWorld) fit(lastWorld);
+  }
+  window.addEventListener('resize', resize);
+
+  function fitZoom(world) {
+    return clamp(Math.min(W / world.width, H / world.height) * 0.94, ZOOM_MIN, ZOOM_MAX);
+  }
+  function fit(world) {
+    camera.x = world.width / 2;
+    camera.y = world.height / 2;
+    camera.zoom = fitZoom(world);
+    fittedFor = world.width + 'x' + world.height;
+  }
+  function clampCamera() {
+    if (!lastWorld) return;
+    const mx = W / 2 / camera.zoom, my = H / 2 / camera.zoom;
+    const pad = 200;
+    const w = lastWorld.width, h = lastWorld.height;
+    camera.x = 2 * mx >= w + 2 * pad ? w / 2 : clamp(camera.x, mx - pad, w - mx + pad);
+    camera.y = 2 * my >= h + 2 * pad ? h / 2 : clamp(camera.y, my - pad, h - my + pad);
+  }
+
+  // ---------- coordinate transforms ----------
+  function screenToWorld(sx, sy) {
+    return { x: camera.x + (sx - W / 2) / camera.zoom, y: camera.y + (sy - H / 2) / camera.zoom };
+  }
+  function worldToScreen(wx, wy) {
+    return { x: (wx - camera.x) * camera.zoom + W / 2, y: (wy - camera.y) * camera.zoom + H / 2 };
+  }
+
+  // ---------- camera controls ----------
+  function setFollow(id) {
+    const v = id == null ? null : id;
+    if (v === followId) return;
+    followId = v;
+    if (followListener) try { followListener(followId); } catch (e) { /* ignore */ }
+  }
+  function pan(dx, dy) {
+    camera.x -= dx / camera.zoom;
+    camera.y -= dy / camera.zoom;
+    userMoved = true;
+    clampCamera();
+  }
+  function zoomAt(sx, sy, factor) {
+    const before = screenToWorld(sx, sy);
+    camera.zoom = clamp(camera.zoom * factor, ZOOM_MIN, ZOOM_MAX);
+    if (followId == null) {
+      const after = screenToWorld(sx, sy);
+      camera.x += before.x - after.x;
+      camera.y += before.y - after.y;
+    }
+    userMoved = true;
+    clampCamera();
+  }
+
+  // ---------- pointer input ----------
+  const pointers = new Map();
+  let dragDist = 0, dragged = false, lastDrag = false, pinchPrev = null;
+  function pos(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function pinchState() {
+    const [a, b] = [...pointers.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    pointers.set(e.pointerId, pos(e));
+    if (pointers.size === 1) { dragDist = 0; dragged = false; }
+    if (pointers.size === 2) { pinchPrev = pinchState(); dragged = true; }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    const p = pointers.get(e.pointerId);
+    if (!p) return;
+    const np = pos(e);
+    if (pointers.size === 1) {
+      const dx = np.x - p.x, dy = np.y - p.y;
+      dragDist += Math.hypot(dx, dy);
+      if (!dragged && dragDist > 5) { dragged = true; setFollow(null); }
+      if (dragged) pan(dx, dy);
+      pointers.set(e.pointerId, np);
+    } else if (pointers.size >= 2) {
+      pointers.set(e.pointerId, np);
+      const s = pinchState();
+      if (pinchPrev) {
+        if (followId == null) pan(s.mx - pinchPrev.mx, s.my - pinchPrev.my);
+        zoomAt(s.mx, s.my, s.d / pinchPrev.d);
+      }
+      pinchPrev = s;
+    }
+  });
+  function endPointer(e) {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) pinchPrev = null;
+    if (pointers.size === 0) lastDrag = dragged;
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const p = pos(e);
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= 400;
+    zoomAt(p.x, p.y, Math.exp(-clamp(dy, -300, 300) * 0.0015));
+  }, { passive: false });
+
+  // ---------- marine snow (screen-space parallax layers) ----------
+  let snow = [];
+  function initSnow() {
+    const area = W * H;
+    const n = Math.round(clamp(area / 5200, 60, 420));
+    snow = [];
+    for (let i = 0; i < n; i++) {
+      const layer = Math.random();
+      const depth = 0.12 + layer * layer * 0.9;    // parallax factor
+      snow.push({
+        x: Math.random() * (W + 80),
+        y: Math.random() * (H + 80),
+        depth,
+        size: 1.2 + depth * 3.2 + (Math.random() < 0.04 ? 6 : 0),
+        a: 0.12 + depth * 0.35,
+        fall: 4 + Math.random() * 10,
+        sway: Math.random() * TAU,
+      });
+    }
+  }
+
+  // ---------- events ----------
+  function addParticle(x, y, vx, vy, life, hue, size, kind) {
+    const p = { x, y, vx, vy, life, max: life, hue, size, kind };
+    if (particles.length < MAX_PARTICLES) particles.push(p);
+    else { particles[pIdx] = p; pIdx = (pIdx + 1) % MAX_PARTICLES; }
+  }
+  function addRing(x, y, hue, maxR, life, width, bright) {
+    if (rings.length >= MAX_RINGS) rings.shift();
+    rings.push({ x, y, hue, maxR, life, max: life, width, bright });
+  }
+  function burst(x, y, hue, n, speed, life, size) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU, s = speed * (0.3 + Math.random() * 0.9);
+      addParticle(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6),
+        hue + (Math.random() - 0.5) * 30, size * (0.6 + Math.random() * 0.8), 0);
+    }
+  }
+  function handleEvents(events) {
+    if (!events || !events.length) return;
+    // when the sim runs fast, thin out the visual noise
+    const heavy = events.length > 60;
+    for (const ev of events) {
+      const { x, y } = ev; const hue = ev.hue ?? 190;
+      if (x == null || y == null) continue;
+      switch (ev.type) {
+        case 'birth':
+          if (heavy && Math.random() < 0.5) break;
+          addRing(x, y, hue, 38, 1.1, 1.5, 0.7);
+          burst(x, y, hue, heavy ? 3 : 6, 25, 0.9, 3);
+          break;
+        case 'kill':
+          burst(x, y, hue, heavy ? 10 : 22, 90, 1.1, 5);
+          addRing(x, y, hue, 30, 0.5, 2.5, 1);
+          break;
+        case 'death':
+          if (ev.cause === 'predation') { burst(x, y, hue, heavy ? 4 : 8, 40, 1.0, 4); break; }
+          burst(x, y, hue, heavy ? 6 : 14, ev.cause === 'age' ? 22 : 35, 1.6, 4);
+          break;
+        case 'eat':
+          if (eatBudget <= 0) break;
+          eatBudget--;
+          burst(x, y, hue, 2, 15, 0.5, 2.5);
+          break;
+        case 'speciation':
+          addRing(x, y, hue, 260, 3.2, 3, 1.6);
+          addRing(x, y, hue, 150, 2.2, 2, 1.2);
+          burst(x, y, hue, 40, 70, 2.2, 6);
+          break;
+        case 'extinction':
+          addRing(x, y, 220, 140, 3.0, 1.5, 0.45);
+          burst(x, y, hue, 16, 18, 2.6, 4);
+          break;
+        case 'bloom':
+          for (let i = 0; i < 26; i++) {
+            const a = Math.random() * TAU, s = 6 + Math.random() * 30;
+            addParticle(x + Math.cos(a) * 20, y + Math.sin(a) * 20, Math.cos(a) * s, Math.sin(a) * s,
+              2.5 + Math.random() * 2, 110 + Math.random() * 50, 16 + Math.random() * 26, 1);
+          }
+          addRing(x, y, 130, 110, 2.6, 2, 0.5);
+          break;
+      }
+    }
+  }
+
+  // ---------- drawing helpers ----------
+  function bgColorAt(t) {
+    // t = depth fraction 0 (surface/top) .. 1 (abyss)
+    t = clamp(t, -0.2, 1.2);
+    const stops = [
+      [-0.2, 22, 70, 110], [0, 12, 44, 78], [0.25, 5, 22, 44], [0.6, 2, 9, 22], [1, 1, 3, 9], [1.2, 0, 1, 4],
+    ];
+    for (let i = 1; i < stops.length; i++) {
+      if (t <= stops[i][0]) {
+        const a = stops[i - 1], b = stops[i];
+        const k = (t - a[0]) / (b[0] - a[0]);
+        return `rgb(${lerp(a[1], b[1], k) | 0},${lerp(a[2], b[2], k) | 0},${lerp(a[3], b[3], k) | 0})`;
+      }
+    }
+    return 'rgb(0,1,4)';
+  }
+
+  function drawBackground(world) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    const h = world ? world.height : 2000;
+    const top = screenToWorld(0, 0).y, bot = screenToWorld(0, H).y;
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, bgColorAt(lerp(top, bot, i / 4) / h));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  function drawSnow(dt) {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    const img = sprites.snow;
+    const z = camera.zoom;
+    const spanX = W + 80, spanY = H + 80;
+    for (const s of snow) {
+      s.y += s.fall * dt * s.depth;
+      s.sway += dt * 0.4;
+      const ox = camera.x * z * s.depth * 0.5, oy = camera.y * z * s.depth * 0.5;
+      const sx = mod(s.x - ox + Math.sin(s.sway) * 6, spanX) - 40;
+      const sy = mod(s.y - oy, spanY) - 40;
+      const size = s.size * (0.7 + 0.3 * Math.sqrt(z));
+      ctx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(s.sway * 2.3));
+      ctx.drawImage(img, sx - size, sy - size, size * 2, size * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function setWorldTransform() {
+    const k = dpr * camera.zoom;
+    ctx.setTransform(k, 0, 0, k, (W / 2) * dpr - camera.x * k, (H / 2) * dpr - camera.y * k);
+  }
+
+  function drawLight(world, view) {
+    // god rays descending from the top of the world
+    const w = world.width, h = world.height;
+    const rayBottom = h * 0.55;
+    if (view.y0 > rayBottom) return;
+    ctx.globalCompositeOperation = 'lighter';
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const base = ((i + 0.5) / n) * w + Math.sin(time * 0.05 + i * 1.7) * w * 0.03;
+      const sway = Math.sin(time * 0.11 + i * 2.3) * w * 0.05;
+      const wTop = 30 + ((i * 53) % 70);
+      const wBot = wTop * (3 + (i % 3));
+      const len = rayBottom * (0.6 + ((i * 37) % 40) / 100);
+      const x0 = base, x1 = base + sway + w * 0.06;
+      if (Math.max(x0, x1) + wBot < view.x0 || Math.min(x0, x1) - wBot > view.x1) continue;
+      const a = 0.05 + 0.035 * Math.sin(time * 0.23 + i * 1.3);
+      const g = ctx.createLinearGradient(0, -40, 0, len);
+      g.addColorStop(0, `rgba(120,200,255,${a * 1.6})`);
+      g.addColorStop(0.4, `rgba(80,160,230,${a * 0.7})`);
+      g.addColorStop(1, 'rgba(40,110,200,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(x0 - wTop, -40);
+      ctx.lineTo(x0 + wTop, -40);
+      ctx.lineTo(x1 + wBot, len);
+      ctx.lineTo(x1 - wBot, len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // caustic shimmer: drifting soft cyan blobs along the top band
+    const img = sprites.soft[hueIdx(192)];
+    const band = Math.min(h * 0.14, 300);
+    if (view.y0 < band + 120) {
+      const cols = 26;
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < 3; j++) {
+          const seed = i * 7.31 + j * 3.17;
+          const x = ((i + 0.5) / cols) * w + Math.sin(time * 0.31 + seed) * 70 + Math.sin(time * 0.13 + seed * 2) * 40;
+          const y = j * band * 0.4 + 20 + Math.sin(time * 0.27 + seed * 1.3) * 30;
+          const s = 120 + 60 * Math.sin(time * 0.5 + seed);
+          if (x + s < view.x0 || x - s > view.x1) continue;
+          ctx.globalAlpha = (0.07 + 0.05 * Math.sin(time * 0.9 + seed * 3)) * (1 - j * 0.28);
+          ctx.drawImage(img, x - s, y - s * 0.45, s * 2, s * 0.9);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawBounds(world) {
+    const w = world.width, h = world.height;
+    ctx.globalCompositeOperation = 'source-over';
+    // darken outside the world
+    ctx.fillStyle = 'rgba(0,0,4,0.55)';
+    const big = 1e5;
+    ctx.fillRect(-big, -big, big * 2, big);           // above
+    ctx.fillRect(-big, h, big * 2, big);              // below
+    ctx.fillRect(-big, 0, big, h);                    // left
+    ctx.fillRect(w, 0, big, h);                       // right
+    ctx.strokeStyle = 'rgba(110,170,230,0.12)';
+    ctx.lineWidth = 1.5 / camera.zoom;
+    ctx.setLineDash([10 / camera.zoom, 14 / camera.zoom]);
+    ctx.strokeRect(0, 0, w, h);
+    ctx.setLineDash([]);
+  }
+
+  function drawFood(world, view) {
+    const food = world.food;
+    if (!food || !food.length) return;
+    ctx.globalCompositeOperation = 'lighter';
+    const z = camera.zoom;
+    const minPx = 1.6 / z;
+    for (let i = 0; i < food.length; i++) {
+      const f = food[i];
+      const x = f.x, y = f.y;
+      if (x < view.x0 || x > view.x1 || y < view.y0 || y > view.y1) continue;
+      const id = f.id || i;
+      if (f.kind === 'carcass') {
+        const e = clamp((f.energy || 20) / 60, 0.3, 1.4);
+        const s = Math.max(minPx * 3, 7 + e * 8);
+        ctx.globalAlpha = 0.32 + 0.12 * Math.sin(time * 1.3 + id);
+        ctx.drawImage(sprites.ember[id % 6], x - s, y - s, s * 2, s * 2);
+        ctx.globalAlpha = 0.55;
+        const c = s * 0.3;
+        ctx.drawImage(sprites.ember[(id + 3) % 6], x - c, y - c, c * 2, c * 2);
+      } else {
+        const tw = 0.5 + 0.5 * Math.sin(time * (2 + (id % 7) * 0.37) + id * 1.618);
+        const s = Math.max(minPx * 2.2, 4.5 + tw * 2.5);
+        ctx.globalAlpha = 0.35 + tw * 0.5;
+        ctx.drawImage(sprites.glow[hueIdx(f.hue ?? 140)], x - s, y - s, s * 2, s * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function drawTrails(list) {
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    for (const c of list) {
+      const st = anim.get(c.id);
+      const tr = st && st.trail;
+      if (!tr || tr.length < 3) continue;
+      ctx.strokeStyle = `hsla(${c.hue},90%,60%,${0.16 * st.alpha})`;
+      ctx.lineWidth = c.radius * 0.4;
+      ctx.beginPath();
+      ctx.moveTo(tr[0], tr[1]);
+      for (let i = 2; i < tr.length; i += 2) ctx.lineTo(tr[i], tr[i + 1]);
+      ctx.lineTo(c.x, c.y);
+      ctx.stroke();
+    }
+  }
+
+  function drawPredatorBody(c, st, r) {
+    const sleek = 1 + (c.diet - 0.5) * 0.8;            // more predatory -> longer
+    const L = r * 1.5 * sleek, B = r * 1.35, Wd = r * 0.62 / Math.sqrt(sleek);
+    const wig = Math.sin(st.phase) * (0.25 + c.thrust * 0.35);
+    ctx.beginPath();
+    ctx.moveTo(L, 0);
+    ctx.quadraticCurveTo(L * 0.55, -Wd * 1.05, -r * 0.1, -Wd);
+    ctx.quadraticCurveTo(-B * 0.7, -Wd * 0.6, -B, wig * r * 0.3);
+    ctx.quadraticCurveTo(-B * 0.7, Wd * 0.6, -r * 0.1, Wd);
+    ctx.quadraticCurveTo(L * 0.55, Wd * 1.05, L, 0);
+    ctx.closePath();
+    return { L, B, Wd, wig };
+  }
+
+  function drawCreature(c, st, lodPx) {
+    const r = c.radius;
+    const energy = clamp(c.energy / (c.maxEnergy || 100), 0, 1);
+    const vit = 0.28 + 0.72 * Math.sqrt(energy);       // dim when starving
+    const pulse = c.pulse || 0;
+    const glow = c.glow ?? 0.5;
+    const hi = hueIdx(c.hue);
+    st.alpha = vit;
+
+    // halo
+    ctx.globalCompositeOperation = 'lighter';
+    const hs = r * (3.2 + glow * 4.6) * (1 + pulse * 0.7);
+    ctx.globalAlpha = clamp((0.2 + 0.5 * glow) * vit + pulse * 0.45, 0, 1);
+    ctx.drawImage(sprites.glow[hi], c.x - hs, c.y - hs, hs * 2, hs * 2);
+
+    if (lodPx < 2.2) {   // tiny on screen: halo + dot is enough
+      ctx.globalAlpha = 0.9 * vit;
+      const cs = r * 1.1;
+      ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    const h = c.hue;
+    const ang = c.angle || 0;
+    const cos = Math.cos(ang), sin = Math.sin(ang);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    setWorldTransform();
+    ctx.transform(cos, sin, -sin, cos, c.x, c.y);
+
+    const lw = Math.max(0.6, r * 0.12);
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const lightBoost = pulse * 25;
+
+    if (c.diet > 0.5) {
+      // ---- predator: sleek dart with forked tail and jaw ----
+      const { L, B, Wd, wig } = drawPredatorBody(c, st, r);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.8 * vit + 0.2;
+      ctx.fillStyle = `hsl(${h},70%,${10 + lightBoost * 0.5}%)`;
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = vit;
+      ctx.strokeStyle = `hsl(${h},100%,${58 + lightBoost}%)`;
+      ctx.stroke();
+      // tail fin (forked, wiggling)
+      const tx = -B, ty = wig * r * 0.3;
+      const fa = wig * 0.9;
+      const fl = r * 0.95;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - Math.cos(fa - 0.6) * fl, ty - Math.sin(fa - 0.6) * fl);
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx - Math.cos(fa + 0.6) * fl, ty - Math.sin(fa + 0.6) * fl);
+      ctx.stroke();
+      // lateral line of photophores
+      ctx.fillStyle = `hsl(${(h + 30) % 360},100%,75%)`;
+      for (let k = 0; k < 4; k++) {
+        const px = L * 0.35 - k * r * 0.42;
+        ctx.globalAlpha = vit * (0.5 + 0.5 * Math.sin(time * 4 - k * 0.9 + c.id));
+        ctx.fillRect(px - lw * 0.5, Wd * 0.35 - lw * 0.5, lw, lw);
+        ctx.fillRect(px - lw * 0.5, -Wd * 0.35 - lw * 0.5, lw, lw);
+      }
+      // jaw hint: open V at the snout
+      const open = 0.18 + pulse * 0.35 + 0.06 * Math.sin(time * 3 + c.id);
+      ctx.globalAlpha = vit;
+      ctx.strokeStyle = `hsl(${h},100%,80%)`;
+      ctx.lineWidth = lw * 0.8;
+      ctx.beginPath();
+      ctx.moveTo(L * 0.98, 0);
+      ctx.lineTo(L * 0.45, -Math.tan(open) * L * 0.5);
+      ctx.moveTo(L * 0.98, 0);
+      ctx.lineTo(L * 0.45, Math.tan(open) * L * 0.5 * 0.7);
+      ctx.stroke();
+      // eye / lure
+      ctx.fillStyle = '#fff';
+      ctx.globalAlpha = 0.9 * vit;
+      ctx.beginPath();
+      ctx.arc(L * 0.42, -Wd * 0.4, Math.max(0.5, r * 0.11), 0, TAU);
+      ctx.fill();
+      if (c.diet > 0.75) {
+        // anglerfish lure
+        const lx = L * 0.9 + Math.sin(time * 2 + c.id) * r * 0.2, ly = -Wd * 1.9;
+        ctx.strokeStyle = `hsla(${h},80%,60%,0.6)`;
+        ctx.lineWidth = lw * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(L * 0.3, -Wd * 0.85);
+        ctx.quadraticCurveTo(L * 0.7, -Wd * 2.2, lx, ly);
+        ctx.stroke();
+        const ls = r * (0.9 + pulse);
+        ctx.globalAlpha = vit * (0.7 + 0.3 * Math.sin(time * 5 + c.id));
+        ctx.drawImage(sprites.glow[(hi + 3) % HUE_BUCKETS], lx - ls, ly - ls, ls * 2, ls * 2);
+      }
+    } else {
+      // ---- grazer: pulsing jellyfish bell with trailing tentacles ----
+      const contract = Math.sin(st.phase);
+      const bw = r * (1 + 0.12 * contract);          // half-width of bell
+      const bl = r * (0.95 - 0.12 * contract);       // bell depth along heading
+      const back = -r * 0.25;
+      // tentacles
+      const nT = 4 + Math.round((1 - c.diet) * 3);
+      const tl = r * (2.2 + (1 - c.diet) * 1.4);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `hsla(${h},90%,${62 + lightBoost}%,${0.55 * vit})`;
+      ctx.lineWidth = lw * 0.7;
+      ctx.beginPath();
+      for (let k = 0; k < nT; k++) {
+        const fy = ((k + 0.5) / nT - 0.5) * 2 * bw * 0.8;
+        const ph = time * (1.6 + c.thrust * 2) + k * 0.9 + c.id * 0.37;
+        const s1 = Math.sin(ph) * r * 0.45, s2 = Math.sin(ph - 1.4) * r * 0.75;
+        ctx.moveTo(back, fy);
+        ctx.bezierCurveTo(back - tl * 0.35, fy + s1, back - tl * 0.7, fy * 0.7 + s2, back - tl, fy * 0.5 + s2 * 1.2);
+      }
+      ctx.stroke();
+      // oral arms (short frilly centre)
+      ctx.strokeStyle = `hsla(${(h + 20) % 360},100%,75%,${0.5 * vit})`;
+      ctx.lineWidth = lw * 1.3;
+      ctx.beginPath();
+      const ph0 = time * 2 + c.id;
+      ctx.moveTo(back, 0);
+      ctx.quadraticCurveTo(back - r * 0.6, Math.sin(ph0) * r * 0.3, back - r * 1.1, Math.sin(ph0 - 1) * r * 0.4);
+      ctx.stroke();
+      // bell
+      ctx.beginPath();
+      ctx.moveTo(back, -bw);
+      ctx.bezierCurveTo(back + bl * 0.6, -bw * 1.05, back + bl * 1.25, -bw * 0.55, back + bl * 1.25, 0);
+      ctx.bezierCurveTo(back + bl * 1.25, bw * 0.55, back + bl * 0.6, bw * 1.05, back, bw);
+      // scalloped rim
+      const sc = 4;
+      for (let k = sc; k > 0; k--) {
+        const y0 = bw - ((sc - k + 1) * 2 * bw) / sc;
+        const ym = y0 + bw / sc;
+        ctx.quadraticCurveTo(back - r * 0.18, ym, back, y0);
+      }
+      ctx.closePath();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 0.55 * vit + 0.15;
+      ctx.fillStyle = `hsl(${h},70%,${22 + lightBoost * 0.6}%)`;
+      ctx.fill();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = vit;
+      ctx.strokeStyle = `hsl(${h},100%,${62 + lightBoost}%)`;
+      ctx.lineWidth = lw;
+      ctx.stroke();
+      // inner radial canals
+      ctx.globalAlpha = 0.45 * vit;
+      ctx.strokeStyle = `hsl(${(h + 15) % 360},100%,72%)`;
+      ctx.lineWidth = lw * 0.6;
+      ctx.beginPath();
+      for (let k = -1; k <= 1; k++) {
+        ctx.moveTo(back + r * 0.05, k * bw * 0.45);
+        ctx.quadraticCurveTo(back + bl * 0.7, k * bw * 0.4, back + bl * 1.05, k * bw * 0.15);
+      }
+      ctx.stroke();
+    }
+
+    // bright nucleus
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    setWorldTransform();
+    ctx.globalCompositeOperation = 'lighter';
+    const cs = r * (0.9 + pulse * 0.8);
+    ctx.globalAlpha = clamp(0.55 * vit + pulse * 0.5, 0, 1);
+    ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  function drawEffects(dt, view) {
+    ctx.globalCompositeOperation = 'lighter';
+    // particles
+    let w = 0;
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) continue;
+      const drag = p.kind === 1 ? 0.6 : 2.2;
+      p.vx *= Math.exp(-drag * dt); p.vy *= Math.exp(-drag * dt);
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      particles[w++] = p;
+      if (p.x < view.x0 - 50 || p.x > view.x1 + 50 || p.y < view.y0 - 50 || p.y > view.y1 + 50) continue;
+      const k = p.life / p.max;
+      if (p.kind === 1) {      // bloom puff: grows, soft
+        const s = p.size * (1.6 - k * 0.6);
+        ctx.globalAlpha = 0.16 * Math.sin(k * Math.PI);
+        ctx.drawImage(sprites.soft[hueIdx(p.hue)], p.x - s, p.y - s, s * 2, s * 2);
+      } else {
+        const s = Math.max(p.size * (0.4 + 0.6 * k), 1.2 / camera.zoom);
+        ctx.globalAlpha = Math.min(1, k * 1.4);
+        ctx.drawImage(sprites.glow[hueIdx(p.hue)], p.x - s, p.y - s, s * 2, s * 2);
+      }
+    }
+    particles.length = w;
+    if (pIdx >= particles.length) pIdx = 0;
+
+    // rings
+    let rw = 0;
+    for (let i = 0; i < rings.length; i++) {
+      const g = rings[i];
+      g.life -= dt;
+      if (g.life <= 0) continue;
+      rings[rw++] = g;
+      const k = 1 - g.life / g.max;                // 0 -> 1
+      const e = 1 - Math.pow(1 - k, 3);            // ease out
+      const rad = 4 + g.maxR * e;
+      if (g.x + rad < view.x0 || g.x - rad > view.x1 || g.y + rad < view.y0 || g.y - rad > view.y1) continue;
+      const a = (1 - k) * Math.min(1, g.bright);
+      ctx.globalAlpha = a;
+      ctx.strokeStyle = `hsl(${g.hue},100%,${60 + Math.min(30, g.bright * 12)}%)`;
+      ctx.lineWidth = g.width * (1 + (1 - k)) / Math.sqrt(camera.zoom);
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, rad, 0, TAU);
+      ctx.stroke();
+      if (g.bright > 1) {      // inner soft fill for big events
+        ctx.globalAlpha = a * 0.12;
+        const s = rad * 1.3;
+        ctx.drawImage(sprites.soft[hueIdx(g.hue)], g.x - s, g.y - s, s * 2, s * 2);
+      }
+    }
+    rings.length = rw;
+    ctx.globalAlpha = 1;
+  }
+
+  function drawMarkers(byId) {
+    const z = camera.zoom;
+    ctx.globalCompositeOperation = 'source-over';
+    if (hoverId != null && hoverId !== selectedId) {
+      const c = byId.get(hoverId);
+      if (c) {
+        ctx.globalAlpha = 0.45;
+        ctx.strokeStyle = `hsl(${c.hue},60%,85%)`;
+        ctx.lineWidth = 1 / z;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, c.radius * 1.9 + 6 / z, 0, TAU);
+        ctx.stroke();
+      }
+    }
+    if (selectedId != null) {
+      const c = byId.get(selectedId);
+      if (c) {
+        const R = c.radius * 2.2 + 10 / z;
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = '#e8f6ff';
+        ctx.lineWidth = 1.6 / z;
+        const circ = TAU * R;
+        const seg = circ / 16;
+        ctx.setLineDash([seg * 0.6, seg * 0.4]);
+        ctx.lineDashOffset = -time * 18 / z;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, R, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        // outer breathing halo
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.25 + 0.15 * Math.sin(time * 3);
+        ctx.strokeStyle = `hsl(${c.hue},100%,70%)`;
+        ctx.lineWidth = 3 / z;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, R + 5 / z, 0, TAU);
+        ctx.stroke();
+        // sense radius, very faint
+        if (c.sense) {
+          ctx.globalAlpha = 0.06;
+          ctx.lineWidth = 1 / z;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.sense, 0, TAU);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  function drawVignette() {
+    const key = W + 'x' + H;
+    if (key !== vignetteKey) {
+      vignetteKey = key;
+      vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+      vignette.addColorStop(0, 'rgba(0,0,0,0)');
+      vignette.addColorStop(1, 'rgba(0,0,6,0.55)');
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---------- main render ----------
+  function render(world, frameDt) {
+    const dt = clamp(Number.isFinite(frameDt) ? frameDt : 1 / 60, 0, 0.1);
+    time += dt; frame++;
+    eatBudget = Math.min(eatBudget + dt * 30, 12);
+    resize();
+    if (world) {
+      const key = world.width + 'x' + world.height;
+      lastWorld = world;
+      if (fittedFor !== key) { fit(world); userMoved = false; }
+    }
+
+    const creatures = (world && world.creatures) || [];
+    const byId = new Map();
+    for (let i = 0; i < creatures.length; i++) byId.set(creatures[i].id, creatures[i]);
+
+    // camera follow
+    if (followId != null) {
+      const c = byId.get(followId);
+      if (c) {
+        const k = 1 - Math.exp(-dt * 4);
+        camera.x = lerp(camera.x, c.x, k);
+        camera.y = lerp(camera.y, c.y, k);
+      } else setFollow(null);
+    }
+
+    drawBackground(world);
+    drawSnow(dt);
+    if (!world) { drawVignette(); return; }
+
+    const m = 60;
+    const view = {
+      x0: camera.x - W / 2 / camera.zoom - m, x1: camera.x + W / 2 / camera.zoom + m,
+      y0: camera.y - H / 2 / camera.zoom - m, y1: camera.y + H / 2 / camera.zoom + m,
+    };
+
+    setWorldTransform();
+    drawLight(world, view);
+    drawBounds(world);
+    drawFood(world, view);
+
+    // update per-creature animation state & cull
+    const visible = [];
+    const trailOn = camera.zoom > 0.45;
+    for (let i = 0; i < creatures.length; i++) {
+      const c = creatures[i];
+      let st = anim.get(c.id);
+      if (!st) { st = { phase: Math.random() * TAU, trail: [], seen: frame, tAcc: 0, alpha: 1 }; anim.set(c.id, st); }
+      st.seen = frame;
+      st.phase += dt * (2.5 + (c.thrust || 0) * 11);
+      st.tAcc += dt;
+      if (st.tAcc > 0.06) {
+        st.tAcc = 0;
+        const tr = st.trail;
+        const lx = tr[tr.length - 2], ly = tr[tr.length - 1];
+        if (lx !== undefined && Math.abs(lx - c.x) + Math.abs(ly - c.y) > 200) tr.length = 0; // teleport
+        tr.push(c.x, c.y);
+        if (tr.length > 16) tr.splice(0, 2);
+      }
+      const pad = c.radius * 6;
+      if (c.x + pad < view.x0 || c.x - pad > view.x1 || c.y + pad < view.y0 || c.y - pad > view.y1) continue;
+      visible.push(c);
+    }
+    if (frame % 120 === 0) for (const [id, st] of anim) if (frame - st.seen > 60) anim.delete(id);
+
+    if (trailOn) drawTrails(visible);
+    // draw grazers first, predators on top
+    visible.sort((a, b) => a.diet - b.diet);
+    const z = camera.zoom;
+    for (let i = 0; i < visible.length; i++) {
+      const c = visible[i];
+      drawCreature(c, anim.get(c.id), c.radius * z);
+    }
+    setWorldTransform();
+    drawEffects(dt, view);
+    drawMarkers(byId);
+    drawVignette();
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  resize();
+
+  return {
+    camera,
+    render,
+    handleEvents,
+    screenToWorld,
+    worldToScreen,
+    follow: setFollow,
+    setSelected(id) { selectedId = id == null ? null : id; },
+    setHover(id) { hoverId = id == null ? null : id; },
+    pan,
+    zoomAt,
+    wasDrag() { return lastDrag; },
+    /** Extra (not in SPEC): currently followed id; follow is dropped on manual drag or when target dies. */
+    get following() { return followId; },
+    /** Extra: register cb(id|null) fired when follow target changes (incl. auto-cancel). */
+    onFollowChange(cb) { followListener = cb; },
+    /** Extra: re-fit camera to whole world. */
+    fitWorld() { if (lastWorld) { fit(lastWorld); userMoved = false; setFollow(null); } },
+  };
+}

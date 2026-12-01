@@ -42,6 +42,8 @@ const ui = createUI({
   onToggleTree() { tree.toggle(); },
 });
 
+renderer.onFollowChange?.((id) => { state.following = id; });
+
 const treeHost = document.createElement('div');
 treeHost.id = 'tree-host';
 document.body.appendChild(treeHost);
