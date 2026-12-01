@@ -187,11 +187,15 @@ export function createUI(opts = {}) {
   const chart = createPopulationChart(chartCanvas);
   const chartPopVal = el('span', { class: 'mono' });
   const chartFoodVal = el('span', { class: 'mono' });
+  // Header: the Population | Traits toggle stands in for the visible title (h2 stays for a11y).
   const chartPanel = panel('chart', 'Population', 'chart',
-    el('div', { class: 'legend' },
-      el('span', { class: 'lg lg-pop' }, el('i'), chartPopVal),
-      el('span', { class: 'lg lg-food' }, el('i'), 'food ', chartFoodVal)));
-  chartPanel.body.append(chartCanvas);
+    el('div', { class: 'panel-extra chart-extra' },
+      chart.modeSeg,
+      el('div', { class: 'legend' },
+        el('span', { class: 'lg lg-pop', title: 'creatures' }, el('i'), chartPopVal),
+        el('span', { class: 'lg lg-food', title: 'food (dashed line)' }, el('i'), chartFoodVal)),
+      chart.splitHead));
+  chartPanel.body.append(chart.node);
 
   const species = createSpeciesList({ onSelect: (id) => call('onSelectSpecies', id) });
   const extinctBtn = el('button', { class: 'chip', 'aria-pressed': 'false', title: 'Show extinct species' }, '† extinct');

@@ -729,14 +729,42 @@ export function step(world) {
   if (world.tick % HISTORY_EVERY === 0) sample(world);
 }
 
+// Trait means sampled into history (population-wide, predators diet>0.5, grazers).
+const SAMPLE_TRAITS = ['speed', 'size', 'sense', 'diet', 'glow', 'fertility'];
+const r3 = (v) => Math.round(v * 1000) / 1000;
+function traitMeans(sum, n) {
+  if (!n) return null;
+  const o = {};
+  for (let k = 0; k < SAMPLE_TRAITS.length; k++) o[SAMPLE_TRAITS[k]] = r3(sum[k] / n);
+  return o;
+}
+
 function sample(world) {
   const species = {};
-  let grazers = 0, predators = 0;
+  let grazers = 0, predators = 0, genSum = 0, genMax = 0;
+  const K = SAMPLE_TRAITS.length;
+  const sumP = new Array(K).fill(0), sumG = new Array(K).fill(0);
   for (const c of world.creatures) {
     species[c.speciesId] = (species[c.speciesId] || 0) + 1;
-    if (c.diet > 0.5) predators++; else grazers++;
+    const pred = c.diet > 0.5;
+    if (pred) predators++; else grazers++;
+    genSum += c.generation;
+    if (c.generation > genMax) genMax = c.generation;
+    const t = c.genome.traits, acc = pred ? sumP : sumG;
+    for (let k = 0; k < K; k++) acc[k] += t[SAMPLE_TRAITS[k]];
   }
-  world.history.push({ tick: world.tick, population: world.creatures.length, food: world.food.length, grazers, predators, species });
+  const n = world.creatures.length;
+  const s = { tick: world.tick, population: n, food: world.food.length, grazers, predators, species };
+  if (n) {
+    const sum = new Array(K);
+    for (let k = 0; k < K; k++) sum[k] = sumP[k] + sumG[k];
+    s.traits = traitMeans(sum, n);
+    s.traitsP = traitMeans(sumP, predators);
+    s.traitsG = traitMeans(sumG, grazers);
+    s.gen = r3(genSum / n);
+    s.genMax = genMax;
+  }
+  world.history.push(s);
   if (world.history.length > HISTORY_MAX) world.history.shift();
 }
 
