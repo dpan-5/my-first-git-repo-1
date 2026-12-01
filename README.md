@@ -14,7 +14,19 @@ Lumen Deep simulates an ecosystem of small glowing sea creatures. Each creature 
 - Species that lose their last member go **extinct**. Every split and extinction is recorded in a **tree of life**.
 - A **generative audio** layer turns births, kills, blooms and population changes into an ambient soundscape.
 
-You don't control the creatures. You can watch them, inspect individuals, and drop food into the water to see how the ecosystem responds.
+You don't control the creatures directly. You can watch them, inspect individuals, drop food into the water, or play god with the environment and see how the ecosystem responds.
+
+**Also in the box**
+
+- **The Chronicle** (`J`): an automatically written field journal. A naturalist narrates your world's history as it happens: founding lineages, new species, elegies for the extinct, population crashes, monocultures.
+- **Cinema mode** (`C`): a documentary-style auto-director. Letterboxed, captioned camera shots cut between hunts, newly emerged species, blooms and long lineages. If the subject is eaten mid-shot, the camera cuts to the killer.
+- **Field Guide** (`G`): an illustrated plate for every species, past and present, with a generated common name, ancestry, trait bars and description, plus a records page. **Save card** exports a shareable PNG.
+- **Tree of Life** (`T`): an interactive phylogeny of every species that ever lived.
+- **Environment** (`E`): live sliders for plankton, mutation rate, speciation threshold, metabolism and predator lethality, presets ("Cambrian explosion", "Arms race"…), and god powers: plankton bloom, red tide, predator plague, ice age, and releasing newcomers.
+- **Save / load** (`Ctrl/⌘+S`, `Ctrl/⌘+O`): worlds save to a small gzipped `.lumen` file and resume exactly where they left off, with autosave and "Resume previous dive" on start.
+- **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
+
+![cinema mode](docs/cinema.png)
 
 ## Controls
 
@@ -37,8 +49,14 @@ You don't control the creatures. You can watch them, inspect individuals, and dr
 | `F` | Feed tool |
 | `I` | Inspect tool |
 | `M` | Mute / unmute audio |
-| `T` | Toggle the tree of life |
-| `Esc` | Deselect |
+| `T` | Tree of life |
+| `E` | Environment panel |
+| `J` | The Chronicle |
+| `G` | Field Guide |
+| `C` | Cinema mode |
+| `H` | Hide the interface |
+| `Ctrl/⌘ S` / `Ctrl/⌘ O` | Save / load a world |
+| `Esc` | Close panel / deselect |
 
 ## Run locally
 
@@ -50,7 +68,7 @@ cd lumen-deep
 npm start            # same as: python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000> and press **Dive**. You need a server because browsers won't load ES modules from `file://`.
+Then open <http://localhost:8000> and press **Dive in**. You need a server because browsers won't load ES modules from `file://`.
 
 ## How it works
 
@@ -64,8 +82,9 @@ The genome holds a creature's heritable traits: radius, max speed, sensing radiu
 
 Each creature carries a small feed-forward neural network that it evaluates every tick.
 
-- **Inputs:** direction and distance to the nearest food; direction, distance, relative size and diet of the nearest creature; its own energy; a constant bias; and a memory value fed back from the previous tick.
-- **Outputs:** **turn** (change of heading) and **thrust** (how hard to swim).
+- **Inputs (14):** direction and nearness of the most valuable nearby food; direction, nearness, relative size, diet and kinship of the nearest creature; its own energy; a wall/obstacle warning; a memory value fed back from the previous tick; an internal clock; and a bias.
+- **Network:** 8 tanh hidden units, plus a direct input→output path. First-generation genomes start with simple instincts on that path (steer toward food, chase or flee), and evolution reshapes them from there.
+- **Outputs:** **turn**, **thrust**, and the next **memory** value.
 
 Behaviour such as chasing, fleeing or schooling around food is not programmed. It emerges as selection favours useful brains.
 
@@ -90,7 +109,13 @@ src/main.js         wiring + fixed-timestep game loop
 src/sim/            simulation: world, creatures, genome, brain, species (pure, runs in Node)
 src/render/         canvas renderer + camera (pan / zoom / follow)
 src/audio/          WebAudio generative sound
-src/ui/             HUD, panels, charts, inspector, tree of life
+src/ui/             HUD, top bar, charts, species list, inspector, event feed
+src/lineage/        Tree of Life view
+src/chronicle/      auto-written natural history + journal panel
+src/cinema/         cinematic auto-director
+src/fieldguide/     species plates, records, PNG cards
+src/controls/       environment sliders, presets, god powers
+src/persist/        save/load files, autosave (gzip)
 tests/*.test.mjs    unit tests (node --test)
 tests/e2e/          browser smoke test (Playwright)
 SPEC.md             module contracts between the pieces
