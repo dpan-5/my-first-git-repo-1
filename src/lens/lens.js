@@ -144,13 +144,16 @@ export function createLensPicker(container, { renderer, getWorld } = {}) {
     if (force) {
       legendKey = '';
       drawLegend();
-      const chip = chips[idx];
-      if (chip && row.scrollWidth > row.clientWidth) {
-        const cr = chip.getBoundingClientRect(), rr = row.getBoundingClientRect();
-        const left = row.scrollLeft + (cr.left - rr.left) - (rr.width - cr.width) / 2;
-        row.scrollTo({ left: Math.max(0, left), behavior: visible ? 'smooth' : 'auto' });
-      }
+      center();
     }
+  }
+  // scroll the chip row so the active chip sits in the middle (phones / narrow screens)
+  function center() {
+    const chip = chips[curIdx()];
+    if (!chip || row.scrollWidth <= row.clientWidth) return;
+    const cr = chip.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    const left = row.scrollLeft + (cr.left - rr.left) - (rr.width - cr.width) / 2;
+    row.scrollLeft = Math.max(0, left);
   }
 
   function drawLegend() {
@@ -240,6 +243,8 @@ export function createLensPicker(container, { renderer, getWorld } = {}) {
     },
     destroy() { api.hide(); root.remove(); },
   };
-  window.addEventListener('resize', measure);
+  window.addEventListener('resize', () => { measure(); requestAnimationFrame(() => center()); });
+  // the dock animates its left/right when panels open or the layout changes: re-centre once settled
+  root.addEventListener('transitionend', (e) => { if (e.target === root) { center(); measure(); } });
   return api;
 }

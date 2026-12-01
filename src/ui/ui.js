@@ -102,12 +102,13 @@ export function createUI(opts = {}) {
     ['lab', 'Genome Lab — design a creature', 'Lab', 'L', 'flask'],
     ['challenges', 'Challenges', 'Challenges', 'A', 'trophy'],
     ['timeline', 'Timeline — rewind & branch', 'Timeline', 'Y', 'history'],
+    ['lens', 'Lenses — recolour by trait', 'Lenses', 'V', 'lens'],
     ['cinema', 'Cinema mode', 'Cinema', 'C', 'film'],
   ];
   const panelBtns = {};
   const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
   for (const [name, title, short, key, ico] of PANEL_BTNS) {
-    const b = el('button', { class: 'icon-btn panel-btn', 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
+    const b = el('button', { class: `icon-btn panel-btn panel-btn-${name}`, 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
       html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Log' : name === 'challenges' ? 'Goal' : name === 'guide' ? 'Taxa' : name === 'timeline' ? 'Time' : name === 'cinema' ? 'Film' : short}</span>` });
     b.addEventListener('click', () => {
       if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
@@ -133,6 +134,7 @@ export function createUI(opts = {}) {
     (opts.onSave || opts.onLoad) ? el('div', { class: 'pop-row' },
       opts.onSave ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onSave'); } }, iconEl('save'), 'Save dive') : null,
       opts.onLoad ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onLoad'); } }, iconEl('load'), 'Load dive') : null) : null,
+    el('button', { class: 'btn btn-block lens-open', onclick: () => { openPop(null, false); call('onTogglePanel', 'lens'); } }, iconEl('lens'), 'Lenses'),
     opts.onReplayTour ? el('button', { class: 'btn btn-block tour-replay', onclick: () => { openPop(null, false); call('onReplayTour'); } }, 'Replay tour') : null);
   const saveBtn = opts.onSave ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Save dive (Ctrl+S)', title: 'Save dive  ·  Ctrl/⌘ S', html: icon('save'), onclick: () => call('onSave') }) : null;
   const loadBtn = opts.onLoad ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Load dive (Ctrl+O)', title: 'Load dive  ·  Ctrl/⌘ O', html: icon('load'), onclick: () => call('onLoad') }) : null;
@@ -143,7 +145,7 @@ export function createUI(opts = {}) {
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× → 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
     ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['L', 'Genome Lab'], ['A', 'Challenges'], ['Y', 'Timeline (rewind)'],
-    ['C', 'Cinema mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
+    ['V', 'Lenses (⇧V cycles)'], ['C', 'Cinema mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
     el('div', { class: 'pop-title' }, 'Shortcuts'),

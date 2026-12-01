@@ -194,11 +194,11 @@ body.ld-cinema-on .hud .dock * { pointer-events: none !important; }
 .stat:first-child .stat-line::after { content: none; }
 .stat-fps .stat-value { color: var(--ink-2); font-size: 13px; }
 /* Desktop: labels must never overlap; drop the FPS readout when the bar gets crowded. */
-@media (min-width: 1500px) {
+@media (min-width: 1600px) {
   .stat { flex: 0 0 auto; }
   .stat-label { white-space: nowrap; }
 }
-@media (min-width: 1500px) and (max-width: 1679px) {
+@media (min-width: 1600px) and (max-width: 1799px) {
   .stat-fps { display: none; }
   .stat { padding: 0 10px; }
 }
@@ -810,7 +810,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
 .start-hint { text-wrap: balance; margin: 22px 0 0; font-size: 10.5px; letter-spacing: .12em; color: var(--ink-3); text-transform: uppercase; }
 
 /* ---------- medium widths: compact top bar ---------- */
-@media (max-width: 1499px) {
+@media (max-width: 2199px) {
   .panel-btn .btn-label { display: none; }
   .panel-btn { padding: 0 8px; }
 }
@@ -826,7 +826,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
 }
 
 /* ---------- compact (tablet / laptop < 1440px): two-row top bar ---------- */
-@media (min-width: 700px) and (max-width: 1499px) {
+@media (min-width: 700px) and (max-width: 1599px) {
   :root { --top-h: 101px; }
   .topbar { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; }
   .stats { flex: 1 1 auto; justify-content: flex-end; border-left: 0; }
@@ -1000,6 +1000,8 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
 }
 
 /* small phones: season is a bare dial (tap it for the name + plankton toast) */
+@media (max-width: 699px) { .panel-btn-lens { display: none !important; } }
+@media (min-width: 700px) { .lens-open { display: none; } }
 @media (max-width: 429px) {
   .stat-season { justify-content: flex-end; padding: 0 0 2px 6px; }
   .stat-season .stat-label { display: none; }
