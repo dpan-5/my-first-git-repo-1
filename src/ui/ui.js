@@ -103,7 +103,7 @@ export function createUI(opts = {}) {
   const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
   for (const [name, title, short, key, ico] of PANEL_BTNS) {
     const b = el('button', { class: 'icon-btn panel-btn', 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
-      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : short}</span>` });
+      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Journal' : short}</span>` });
     b.addEventListener('click', () => {
       if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
       else if (name === 'tree') call('onToggleTree');

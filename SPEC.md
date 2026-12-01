@@ -150,3 +150,34 @@ these and calls callbacks.
 Fixed-timestep loop: accumulates real time × speed, calls `step` up to N times per frame,
 drains events once per frame, passes to renderer/audio/ui. Click on canvas (not drag):
 inspect tool → select creature; feed tool → spawnFood.
+
+## World features (geography & seasons — `src/sim/world.js`)
+
+All plain data (serialized generically by `serialize.js`), generated from the world seed.
+Saves made before these existed load fine: `step()` treats missing `vents`/`rocks` as empty and
+recreates `season`.
+
+```js
+world.vents  = [{ x, y, r, strength, hue, phase, output }]
+// 3–5 thermal vents away from edges/rocks. r = food scatter radius (140). hue 30..50.
+// output 0.35..1 = current slow pulse (24 s period), updated every step; drives emission rate.
+// Vents continuously emit food {kind:'vent'} within r (energy ≈1.6× plankton, dissolves after 45 s)
+// and raise metabolism by up to +30% within 80 units of the mouth (heat).
+
+world.rocks  = [{ x, y, r, pts: [[x, y], ...] }]
+// 4–8 reef obstacles. Collision is the circle (x,y,r); pts is a convex-ish outline inside it for
+// drawing. Creatures slide around rocks (pushed out along the normal, inward velocity removed);
+// food never spawns inside. The brain's WALL input also fires when the look-ahead hits a rock
+// (steers away from the rock centre) — no new inputs, genomes unchanged.
+
+world.season = { phase, name, plankton, index, enabled }
+// phase 0..1 over 7200 ticks (4 sim-minutes); name = SEASONS[index]:
+// 'Bloom' | 'Waning' | 'Scarcity' | 'Return'. plankton = spawn multiplier 0.45..1.55
+// (peak mid-Bloom, trough mid-Scarcity); 1 when params.seasons === false.
+```
+
+- `Food.kind` gains `'vent'` (warm hue, eaten like plankton — grazers benefit most).
+- `Event` gains `{ type: 'season', name, x: width/2, y: height/2, hue }`, emitted when the named
+  quarter changes (not while `params.seasons` is false).
+- `DEFAULT_PARAMS.seasons = true` (toggle).
+- Extra exports: `SEASONS` (names in order), `insideRock(world, x, y, pad = 0)`.

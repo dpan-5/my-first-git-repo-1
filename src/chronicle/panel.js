@@ -36,7 +36,7 @@ const CSS = `
   transition:background .15s,border-color .15s,color .15s}
 .ld-chron-close:hover{background:rgba(130,222,255,.14);border-color:rgba(130,222,255,.45);color:#def1fb}
 .ld-chron-close:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
-.ld-chron-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 0 18px;
+.ld-chron-list{font:13.5px/1.55 Georgia,"Times New Roman",serif;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:6px 0 18px;
   scrollbar-width:thin;scrollbar-color:rgba(130,222,255,.2) transparent;
   mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 28px),transparent);-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 28px),transparent)}
 .ld-chron-empty{padding:28px 22px;color:rgba(170,205,220,.55);font-style:italic}
