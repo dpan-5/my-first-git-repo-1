@@ -172,7 +172,7 @@ npm run e2e:panels   # every panel, shortcut and the phone More sheet (23 checks
 
 The e2e smoke test starts a small static server, opens the page in Chromium at desktop (1440×900) and mobile (390×844) sizes, and presses **Dive**. After letting the sim run for a few seconds, it saves screenshots to `tests/e2e/out/` and checks that the canvas isn't blank and that no page errors occurred. It uses Playwright if Playwright is installed and skips cleanly if it isn't.
 
-CI runs the unit tests on every push and pull request. Pushes to `main` deploy the site to GitHub Pages.
+CI runs the unit tests on every push and pull request. Pushes to `master` deploy the site to GitHub Pages (Settings → Pages → Source: GitHub Actions).
 
 ## License
 
