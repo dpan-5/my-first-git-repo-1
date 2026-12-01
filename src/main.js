@@ -1,0 +1,157 @@
+// Lumen Deep — wiring and main loop.
+import { createWorld, step, spawnFood, creatureAt, drainEvents, TICK_DT } from './sim/world.js';
+import { createRenderer } from './render/renderer.js';
+import { createAudio } from './audio/audio.js';
+import { createUI } from './ui/ui.js';
+import { createTreeView } from './lineage/tree.js';
+
+const params = new URLSearchParams(location.search);
+const initialSeed = params.has('seed') ? (parseInt(params.get('seed'), 10) || 1) : (Math.random() * 1e9) | 0;
+
+const canvas = document.getElementById('view');
+const renderer = createRenderer(canvas);
+const audio = createAudio();
+
+const state = {
+  world: createWorld({ seed: initialSeed }),
+  paused: false,
+  speed: 1,
+  started: false,
+  selectedId: null,
+  following: null,
+  tool: 'inspect',
+  fps: 60,
+};
+
+const ui = createUI({
+  world: state.world,
+  onStart() {
+    state.started = true;
+    audio.start().catch(() => {});
+  },
+  onTogglePause() { state.paused = !state.paused; },
+  onSpeed(n) { state.speed = n; },
+  onReset(seed) { reset(seed); },
+  onToggleAudio() {
+    if (!audio.started) audio.start().catch(() => {});
+    else audio.setEnabled(!audio.enabled);
+  },
+  onToolChange(tool) { state.tool = tool; canvas.style.cursor = tool === 'feed' ? 'copy' : ''; },
+  onSelectSpecies(id) { selectSpecies(id); },
+  onFollow(id) { setFollow(id); },
+  onToggleTree() { tree.toggle(); },
+});
+
+const treeHost = document.createElement('div');
+treeHost.id = 'tree-host';
+document.body.appendChild(treeHost);
+const tree = createTreeView(treeHost, {
+  onSelectSpecies(id) { tree.hide(); selectSpecies(id); },
+  onClose() { tree.hide(); },
+});
+
+function reset(seed) {
+  state.world = createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 });
+  select(null);
+  setFollow(null);
+  ui.setWorld(state.world);
+  const url = new URL(location.href);
+  url.searchParams.set('seed', state.world.seed);
+  history.replaceState(null, '', url);
+}
+
+function select(id) {
+  state.selectedId = id;
+  renderer.setSelected(id);
+  tree.setSelected(id ? state.world.creatures.find((c) => c.id === id)?.speciesId ?? null : null);
+  if (!id) ui.showInspector(null);
+}
+
+function setFollow(id) {
+  state.following = id;
+  renderer.follow(id);
+}
+
+function selectSpecies(id) {
+  // Pick the most energetic living member and follow it.
+  let best = null;
+  for (const c of state.world.creatures) if (c.speciesId === id && (!best || c.energy > best.energy)) best = c;
+  tree.setSelected(id);
+  if (best) { select(best.id); setFollow(best.id); }
+}
+
+// ---- pointer: click (not drag) on canvas
+canvas.addEventListener('pointerup', (e) => {
+  if (!state.started || renderer.wasDrag()) return;
+  const r = canvas.getBoundingClientRect();
+  const p = renderer.screenToWorld(e.clientX - r.left, e.clientY - r.top);
+  if (state.tool === 'feed') {
+    spawnFood(state.world, p.x, p.y, 30);
+    renderer.handleEvents([{ type: 'bloom', x: p.x, y: p.y, hue: 170 }]);
+    return;
+  }
+  const c = creatureAt(state.world, p.x, p.y, 24 / renderer.camera.zoom);
+  if (c) select(c.id);
+  else { select(null); setFollow(null); }
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const r = canvas.getBoundingClientRect();
+  const p = renderer.screenToWorld(e.clientX - r.left, e.clientY - r.top);
+  const c = creatureAt(state.world, p.x, p.y, 18 / renderer.camera.zoom);
+  renderer.setHover(c ? c.id : null);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  if (e.key === 't' || e.key === 'T') { tree.toggle(); e.preventDefault(); }
+  if (e.key === 'Escape') { if (tree.visible) tree.hide(); else { select(null); setFollow(null); } }
+});
+
+// ---- main loop
+let last = performance.now();
+let acc = 0;
+let fpsAcc = 0, fpsFrames = 0;
+const MAX_STEPS_PER_FRAME = 40;
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  fpsAcc += dt; fpsFrames++;
+  if (fpsAcc >= 0.5) { state.fps = Math.round(fpsFrames / fpsAcc); fpsAcc = 0; fpsFrames = 0; }
+
+  const world = state.world;
+  if (!state.paused) {
+    // Before "Dive in" the sim idles gently behind the overlay.
+    acc += dt * (state.started ? state.speed : 0.5);
+    let n = 0;
+    while (acc >= TICK_DT && n < MAX_STEPS_PER_FRAME) { step(world); acc -= TICK_DT; n++; }
+    if (n === MAX_STEPS_PER_FRAME) acc = 0; // can't keep up; drop time rather than spiral
+  }
+
+  const events = drainEvents(world);
+  if (events.length) {
+    renderer.handleEvents(events);
+    if (state.started) { audio.handleEvents(events, world); ui.handleEvents(events, world); }
+  }
+  audio.update(world);
+
+  let selected = null;
+  if (state.selectedId) {
+    selected = world.creatures.find((c) => c.id === state.selectedId) || null;
+    if (!selected && state.following === state.selectedId) setFollow(null);
+    ui.showInspector(selected);
+  }
+
+  renderer.render(world, dt);
+  ui.update(world, {
+    paused: state.paused, speed: state.speed, selectedId: state.selectedId, following: state.following,
+    audioOn: audio.started && audio.enabled, tool: state.tool, fps: state.fps,
+  });
+  if (tree.visible) tree.update(world);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// Debug handle for the console / e2e tests.
+window.lumen = { state, renderer, audio, ui, tree, step, drainEvents };
