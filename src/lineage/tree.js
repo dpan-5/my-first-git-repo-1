@@ -13,57 +13,59 @@ const COLLAPSE_LEVELS = [3, 6, 12, 25, 50];
 
 const CSS = `
 .ld-tree-root{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
-  padding:max(12px,3vh) max(12px,3vw);background:rgba(1,6,12,.55);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
-  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s .25s;font:13px/1.35 var(--font,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif);color:#cfeff0}
-.ld-tree-root.ld-tree-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .25s ease}
+  padding:max(12px,3vh) max(12px,3vw);background:rgba(3,6,10,.62);
+  opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease,visibility 0s .18s;font:14px/1.4 var(--font-ui,"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif);color:var(--ink,#CDD5D8)}
+.ld-tree-root.ld-tree-open{opacity:1;visibility:visible;pointer-events:auto;transition:opacity .18s ease}
 .ld-tree-panel{position:relative;display:flex;flex-direction:column;width:100%;height:100%;max-width:1600px;min-height:0;
-  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:var(--r,14px);
-  backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));-webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
-  box-shadow:var(--ld-panel-shadow,0 20px 80px rgba(0,0,0,.6));
-  overflow:hidden;transform:translateY(8px) scale(.985);transition:transform .25s ease}
+  background:var(--hull,#0D151D);border:1px solid var(--rule,#1F2C37);border-radius:var(--r-3,10px);
+  box-shadow:var(--shadow-modal,0 24px 64px rgba(0,0,0,.55));
+  overflow:hidden;transform:scale(.98);transition:transform .18s cubic-bezier(.2,.7,.2,1)}
 .ld-tree-open .ld-tree-panel{transform:none}
 .ld-tree-panel:focus{outline:none}
-.ld-tree-header{display:flex;align-items:center;gap:14px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;border-bottom:1px solid rgba(130,222,255,.10)}
-.ld-tree-title{margin:0;display:flex;align-items:center;gap:10px;font-size:11.5px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2,#9db8cb);white-space:nowrap}
-.ld-tree-title::before{content:"";width:7px;height:7px;border-radius:50%;background:#7ff7e6;box-shadow:0 0 10px rgba(110,250,230,.8)}
-.ld-tree-stats{flex:1;min-width:0;color:rgba(170,225,225,.7);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
-.ld-tree-stats b{color:#dffdfa;font-weight:600}
-.ld-tree-btn{appearance:none;border:1px solid var(--line-2,rgba(130,222,255,.26));background:rgba(130,222,255,.06);color:var(--ink-2,#9db8cb);border-radius:var(--r-sm,9px);
-  height:var(--ld-close,32px);min-width:var(--ld-close,32px);padding:0 12px;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.ld-tree-btn:hover{background:rgba(130,222,255,.14);border-color:rgba(130,222,255,.45);color:#def1fb}
-.ld-tree-btn:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:2px}
-.ld-tree-close{width:var(--ld-close,32px);font:18px/1 system-ui,sans-serif;padding:0}
-.ld-tree-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.ld-tree-header{display:flex;align-items:baseline;gap:16px;min-height:var(--ld-head-h,52px);padding:10px 10px 8px 20px;border-bottom:1px solid var(--rule,#1F2C37)}
+.ld-tree-title{margin:0;font:italic 400 22px/1.2 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);white-space:nowrap}
+.ld-tree-stats{flex:1;min-width:0;color:var(--ink-2,#84929A);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.ld-tree-stats b{color:var(--ink,#CDD5D8);font-weight:600}
+.ld-tree-actions{align-self:center;align-items:center}
+.ld-tree-btn{appearance:none;border:1px solid transparent;background:transparent;color:var(--ink-2,#84929A);border-radius:var(--r-1,2px);
+  height:var(--ld-close,32px);min-width:var(--ld-close,32px);padding:0 12px;font:inherit;font-size:14px;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.ld-tree-btn:hover{background:var(--hull-2,#131E28);color:var(--ink,#CDD5D8)}
+.ld-tree-btn:not(.ld-tree-close){border-color:var(--rule-2,#2A3A47)}
+.ld-tree-btn:focus-visible{outline:2px solid var(--accent,#E3A857);outline-offset:1px}
+.ld-tree-close{width:var(--ld-close,32px);font:20px/1 var(--font-ui,system-ui,sans-serif);padding:0}
+.ld-tree-stage{position:relative;flex:1;min-height:0;overflow:hidden;background:var(--abyss,#060B11)}
 .ld-tree-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .ld-tree-canvas.ld-tree-dragging{cursor:grabbing}
 .ld-tree-canvas.ld-tree-pointing{cursor:pointer}
-.ld-tree-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:rgba(160,220,220,.55);font-style:italic;pointer-events:none}
-.ld-tree-tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;min-width:150px;max-width:240px;padding:8px 10px;border-radius:9px;
-  background:rgba(4,18,28,.92);border:1px solid rgba(90,230,220,.3);box-shadow:0 6px 24px rgba(0,0,0,.5),0 0 18px rgba(60,220,210,.12);
-  font-size:12px;opacity:0;transition:opacity .12s;white-space:nowrap}
+.ld-tree-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--ink-2,#84929A);pointer-events:none}
+.ld-tree-tip{position:absolute;left:0;top:0;z-index:2;pointer-events:none;min-width:160px;max-width:250px;padding:10px 12px;border-radius:var(--r-2,6px);
+  background:var(--hull-2,#131E28);border:1px solid var(--rule-2,#2A3A47);box-shadow:none;
+  font-size:12.5px;opacity:0;transition:opacity .12s;white-space:nowrap}
 .ld-tree-tip.ld-tree-show{opacity:1}
-.ld-tree-tip-name{font-style:italic;font-size:14px;font-weight:500;margin-bottom:4px;white-space:normal}
-.ld-tree-tip-row{display:flex;justify-content:space-between;gap:12px;color:rgba(180,225,225,.75);font-variant-numeric:tabular-nums}
-.ld-tree-tip-row span:last-child{color:#e4fffb}
-.ld-tree-tip-diet{height:4px;margin-top:6px;border-radius:2px;background:linear-gradient(90deg,#5fe3a1,#f0c05a 50%,#ff5f6d);position:relative}
-.ld-tree-tip-diet i{position:absolute;top:-3px;width:2px;height:10px;margin-left:-1px;background:#fff;border-radius:1px;box-shadow:0 0 4px #fff}
-.ld-tree-tip-hint{margin-top:6px;color:rgba(140,210,210,.5);font-size:11px}
-.ld-tree-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;padding:8px 18px 10px;border-top:1px solid rgba(90,230,220,.14);
-  color:rgba(170,225,225,.7);font-size:11.5px}
+.ld-tree-tip-name{font:italic 400 16px/1.2 var(--font-serif,"Spectral",Georgia,serif);margin-bottom:6px;white-space:normal}
+.ld-tree-tip-row{display:flex;justify-content:space-between;gap:12px;color:var(--ink-2,#84929A);font-variant-numeric:tabular-nums;line-height:1.6}
+.ld-tree-tip-row span:first-child::first-letter{text-transform:uppercase}
+.ld-tree-tip-row span:last-child{color:var(--ink,#CDD5D8)}
+.ld-tree-tip-diet{height:2px;margin-top:8px;border-radius:0;background:var(--rule-2,#2A3A47);position:relative}
+.ld-tree-tip-diet i{position:absolute;top:-5px;width:2px;height:12px;margin-left:-1px;background:var(--accent,#E3A857);border-radius:0;box-shadow:none}
+.ld-tree-tip-hint{margin-top:8px;color:var(--ink-2,#84929A);font-size:12.5px}
+.ld-tree-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:8px 20px 10px;border-top:1px solid var(--rule,#1F2C37);
+  color:var(--ink-2,#84929A);font-size:12.5px}
 .ld-tree-key{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.ld-tree-sw-live{width:9px;height:9px;border-radius:50%;background:#7ff7e6;box-shadow:0 0 8px 2px rgba(110,250,230,.7)}
-.ld-tree-sw-dead{color:rgba(190,220,220,.55);font-size:13px;line-height:1}
+.ld-tree-key::first-letter{text-transform:uppercase}
+.ld-tree-sw-live{width:7px;height:7px;border-radius:50%;background:var(--ink,#CDD5D8);box-shadow:none}
+.ld-tree-sw-dead{color:var(--ink-3,#4E5C65);font-size:13px;line-height:1}
 .ld-tree-sw-thick{display:inline-flex;align-items:center;gap:3px}
-.ld-tree-sw-thick i{display:block;width:14px;border-radius:3px;background:rgba(127,247,230,.8)}
-.ld-tree-sw-hue{width:42px;height:6px;border-radius:3px;background:linear-gradient(90deg,hsl(0,70%,60%),hsl(60,70%,60%),hsl(120,70%,60%),hsl(180,70%,60%),hsl(240,70%,60%),hsl(300,70%,60%),hsl(360,70%,60%))}
-.ld-tree-help{margin-left:auto;color:rgba(140,210,210,.5);white-space:nowrap}
+.ld-tree-sw-thick i{display:block;width:14px;border-radius:0;background:var(--ink-2,#84929A)}
+.ld-tree-sw-hue{width:42px;height:2px;border-radius:0;background:linear-gradient(90deg,hsl(0,60%,60%),hsl(60,60%,60%),hsl(120,60%,60%),hsl(180,60%,60%),hsl(240,60%,60%),hsl(300,60%,60%),hsl(360,60%,60%))}
+.ld-tree-help{margin-left:auto;color:var(--ink-3,#4E5C65);white-space:nowrap}
 @media (max-width:640px){
   .ld-tree-root{padding:8px}
-  .ld-tree-header{gap:8px;padding:10px 10px 8px 14px;flex-wrap:wrap}
-  .ld-tree-title{font-size:13px}
-  .ld-tree-stats{order:3;flex-basis:100%;font-size:11px}
+  .ld-tree-header{gap:4px 8px;padding:10px 8px 8px 14px;flex-wrap:wrap}
+  .ld-tree-title{font-size:20px}
+  .ld-tree-stats{order:3;flex-basis:100%;font-size:12.5px}
   .ld-tree-actions{margin-left:auto}
-  .ld-tree-legend{gap:4px 12px;padding:7px 12px 9px;font-size:11px}
+  .ld-tree-legend{gap:4px 14px;padding:7px 14px 9px;font-size:12.5px}
   .ld-tree-help{margin-left:0;flex-basis:100%;white-space:normal}
   .ld-tree-key-hue{display:none}
 }
@@ -135,10 +137,10 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   const panel = el('div', 'ld-tree-panel');
   panel.tabIndex = -1;
   const header = el('div', 'ld-tree-header');
-  const title = el('h2', 'ld-tree-title', 'Tree of Life');
+  const title = el('h2', 'ld-tree-title', 'Tree of life');
   const stats = el('div', 'ld-tree-stats');
   const actions = el('div', 'ld-tree-actions');
-  const fitBtn = el('button', 'ld-tree-btn', 'Fit');
+  const fitBtn = el('button', 'ld-tree-btn', 'Fit history');
   fitBtn.type = 'button';
   fitBtn.title = 'Fit whole history (double-click)';
   fitBtn.setAttribute('aria-label', 'Fit whole history');
@@ -154,7 +156,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   const stage = el('div', 'ld-tree-stage');
   const canvas = el('canvas', 'ld-tree-canvas');
   const tip = el('div', 'ld-tree-tip');
-  const empty = el('div', 'ld-tree-empty', 'No species yet — the abyss is waiting.');
+  const empty = el('div', 'ld-tree-empty', 'No species recorded yet.');
   stage.append(canvas, tip, empty);
 
   const legend = el(
@@ -164,7 +166,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
       `<span class="ld-tree-key"><span class="ld-tree-sw-dead">&dagger;</span>extinct</span>` +
       `<span class="ld-tree-key"><span class="ld-tree-sw-thick"><i style="height:1px"></i><i style="height:3px"></i><i style="height:6px"></i></span>&radic;peak population</span>` +
       `<span class="ld-tree-key ld-tree-key-hue"><span class="ld-tree-sw-hue"></span>species hue</span>` +
-      `<span class="ld-tree-help">wheel / pinch: zoom time &middot; drag: pan &middot; click: select</span>`
+      `<span class="ld-tree-help">Scroll or pinch to zoom time, drag to pan, click to select</span>`
   );
   panel.append(header, stage, legend);
   root.append(panel);
@@ -297,9 +299,8 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   }
 
   function updateStats(total, living, extinct) {
-    let s = `<b>${total}</b> species &middot; <b>${living}</b> living &middot; <b>${extinct}</b> extinct`;
-    if (collapsedCount) s += ` &middot; ${collapsedCount} minor (peak&lt;${collapseLevel}) hidden`;
-    s += ` &middot; t=${fmtTick(nowTick)}`;
+    let s = `<b>${total}</b> species, <b>${living}</b> living, <b>${extinct}</b> extinct, at tick ${fmtTick(nowTick)}`;
+    if (collapsedCount) s += `. ${collapsedCount} minor lineages (peak under ${collapseLevel}) hidden`;
     stats.innerHTML = s;
   }
 
@@ -310,13 +311,13 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
   const plotR = () => W - labelRoom();
   const rowH = () => {
     const avail = H - AXIS_H - PAD_T * 2;
-    return clamp(avail / Math.max(1, rowCount), 4, 26);
+    return clamp(avail / Math.max(1, rowCount), 4, 20);
   };
   const contentH = () => rowCount * rowH();
   function baseY() {
     const avail = H - AXIS_H - PAD_T * 2;
     const ch = contentH();
-    if (ch <= avail) return PAD_T + (avail - ch) / 2;
+    if (ch <= avail) return PAD_T + Math.min((avail - ch) / 2, 12);   // few lineages: sit near the top, not adrift mid-panel
     return PAD_T - view.scrollY;
   }
   function clampScroll() {
@@ -402,23 +403,24 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
     // time grid
     const span = view.t1 - view.t0;
     const step = niceStep(span, Math.max(2, Math.floor((R - L) / 110)));
-    ctx.font = '10.5px system-ui, sans-serif';
+    ctx.font = '11px "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif';
+    if ('fontVariantNumeric' in ctx) ctx.fontVariantNumeric = 'tabular-nums';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
     for (let t = Math.ceil(view.t0 / step) * step; t <= view.t1; t += step) {
       const x = Math.round(tx(t)) + 0.5;
       if (x < L - 1 || x > R + 1) continue;
-      ctx.strokeStyle = 'rgba(90,230,220,0.07)';
+      ctx.strokeStyle = '#1F2C37';
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x, 0);
       ctx.lineTo(x, axisY);
       ctx.stroke();
       if (Math.abs(x - tx(nowShown)) < 34) continue;
-      ctx.fillStyle = 'rgba(150,215,215,0.5)';
+      ctx.fillStyle = '#4E5C65';
       ctx.fillText(fmtTick(t), x, axisY + AXIS_H / 2);
     }
-    ctx.strokeStyle = 'rgba(90,230,220,0.22)';
+    ctx.strokeStyle = '#2A3A47';
     ctx.beginPath();
     ctx.moveTo(0, axisY + 0.5);
     ctx.lineTo(W, axisY + 0.5);
@@ -427,20 +429,16 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
     // "now" line
     const nowX = tx(nowShown);
     if (nowX >= L - 2 && nowX <= W) {
-      const g = ctx.createLinearGradient(0, 0, 0, axisY);
-      g.addColorStop(0, 'rgba(120,255,240,0)');
-      g.addColorStop(0.5, 'rgba(120,255,240,0.28)');
-      g.addColorStop(1, 'rgba(120,255,240,0.05)');
-      ctx.strokeStyle = g;
+      ctx.strokeStyle = 'rgba(132,146,154,0.45)';
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 4]);
-      ctx.lineDashOffset = -time * 12;
+      ctx.lineDashOffset = 0;
       ctx.beginPath();
       ctx.moveTo(Math.round(nowX) + 0.5, 0);
       ctx.lineTo(Math.round(nowX) + 0.5, axisY);
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(160,255,245,0.75)';
+      ctx.fillStyle = '#84929A';
       ctx.textAlign = 'left';
       ctx.fillText('now', Math.min(nowX + 4, W - 24), axisY + AXIS_H / 2);
     }
@@ -485,10 +483,6 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
         ctx.stroke();
       }
       const w = wOf(n);
-      if (n.alive || inFocus) {
-        ctx.shadowColor = col(60, 0.8);
-        ctx.shadowBlur = inFocus ? 12 : 6;
-      }
       ctx.strokeStyle = col(inFocus ? 70 : 60, inFocus ? Math.max(baseA, 0.95) : baseA);
       ctx.lineWidth = w + (inFocus ? 1 : 0);
       ctx.beginPath();
@@ -506,7 +500,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
     }
 
     // pass 2: tips + labels
-    const labelFont = `italic ${clamp(rh * 0.62, 9.5, 12.5)}px Georgia, "Iowan Old Style", serif`;
+    const labelFont = `italic ${clamp(rh * 0.66, 10, 13.5)}px "Spectral", Georgia, serif`;
     const showAllLabels = rh >= 12;
     const showLiveLabels = rh >= 8.5;
     for (const n of order) {
@@ -536,14 +530,14 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
         lx = x1 + r + 5;
       } else {
         ctx.fillStyle = `hsla(${n.hue},25%,75%,${(inFocus ? 0.9 : 0.5) * n.a * dim})`;
-        ctx.font = `${clamp(rh * 0.7, 8, 12)}px system-ui, sans-serif`;
+        ctx.font = `${clamp(rh * 0.7, 8, 12)}px "IBM Plex Sans Condensed", system-ui, sans-serif`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText('†', x1 + 2, y + 0.5);
         lx = x1 + 10;
       }
       if (isSel) {
-        ctx.strokeStyle = 'rgba(220,255,250,0.9)';
+        ctx.strokeStyle = '#E3A857';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.arc(x1, y, Math.max(5, rh * 0.45 + 3), 0, Math.PI * 2);
@@ -567,7 +561,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
       const trackH = axisY - 12;
       const thumbH = Math.max(24, (avail / ch) * trackH);
       const ty = 6 + (view.scrollY / (ch - avail)) * (trackH - thumbH);
-      ctx.fillStyle = 'rgba(90,230,220,0.25)';
+      ctx.fillStyle = '#2A3A47';
       ctx.beginPath();
       ctx.roundRect ? ctx.roundRect(W - 5, ty, 3, thumbH, 2) : ctx.rect(W - 5, ty, 3, thumbH);
       ctx.fill();
@@ -625,8 +619,8 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
     const diet = n.diet != null && isFinite(n.diet) ? clamp(n.diet, 0, 1) : null;
     tip.innerHTML =
       `<div class="ld-tree-tip-name" style="color:hsl(${n.hue},70%,72%)">${escapeHtml(n.name)}</div>` +
-      `<div class="ld-tree-tip-row"><span>born</span><span>t ${fmtTick(n.born)}</span></div>` +
-      `<div class="ld-tree-tip-row"><span>${n.alive ? 'status' : 'extinct'}</span><span>${n.alive ? `living &middot; ${n.count}` : 't ' + fmtTick(n.extinct)}</span></div>` +
+      `<div class="ld-tree-tip-row"><span>born</span><span>tick ${fmtTick(n.born)}</span></div>` +
+      `<div class="ld-tree-tip-row"><span>${n.alive ? 'status' : 'extinct'}</span><span>${n.alive ? `living, ${n.count}` : 'tick ' + fmtTick(n.extinct)}</span></div>` +
       `<div class="ld-tree-tip-row"><span>lifespan</span><span>${fmtTick(life)} ticks</span></div>` +
       `<div class="ld-tree-tip-row"><span>peak</span><span>${n.peak}</span></div>` +
       `<div class="ld-tree-tip-row"><span>diet</span><span>${dietLabel(diet)}</span></div>` +

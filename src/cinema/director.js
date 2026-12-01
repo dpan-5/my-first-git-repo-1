@@ -29,35 +29,34 @@ const SEASON_LINES = {
 
 const STYLE = `
 .ld-cine-root{position:fixed;inset:0;pointer-events:none;z-index:950;/* above HUD (10) + side panels (40), below modals (1000) */overflow:hidden;
-  font-family:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,"Times New Roman",serif}
+  font-family:var(--font-serif,"Spectral",Georgia,serif)}
 .ld-cine-bar{position:absolute;left:0;right:0;height:7vh;background:#000;
   transition:transform 1.3s cubic-bezier(.65,0,.25,1)}
-.ld-cine-bar.top{top:0;transform:translateY(-101%);box-shadow:0 2px 24px rgba(0,0,0,.6)}
-.ld-cine-bar.bot{bottom:0;transform:translateY(101%);box-shadow:0 -2px 24px rgba(0,0,0,.6)}
+.ld-cine-bar.top{top:0;transform:translateY(-101%)}
+.ld-cine-bar.bot{bottom:0;transform:translateY(101%)}
 .ld-cine-root.on .ld-cine-bar{transform:none}
 .ld-cine-cap{position:absolute;left:max(6vw,16px);right:max(6vw,16px);bottom:calc(7vh + clamp(14px,3vh,34px));
-  color:#eef6ff;opacity:0;transform:translateY(8px);filter:blur(2px);
-  transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.7,.2,1),filter .9s ease;
-  text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 18px rgba(0,10,30,.85)}
-.ld-cine-cap.show{opacity:1;transform:none;filter:none}
-.ld-cine-kicker{font-size:clamp(10px,1.15vw,13px);letter-spacing:.32em;text-transform:uppercase;
-  font-style:normal;color:rgba(190,225,255,.78);margin-bottom:.45em;display:flex;align-items:center;gap:.8em}
-.ld-cine-kicker::before{content:"";width:2.4em;height:1px;background:currentColor;opacity:.7}
+  color:var(--ink,#CDD5D8);opacity:0;transform:translateY(6px);
+  transition:opacity .9s ease,transform 1.1s cubic-bezier(.2,.7,.2,1);
+  text-shadow:0 1px 3px rgba(0,0,0,.85)}
+.ld-cine-cap.show{opacity:1;transform:none}
+.ld-cine-kicker{font:500 clamp(12.5px,1.1vw,14px)/1.3 var(--font-ui,"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif);
+  color:var(--ink,#CDD5D8);opacity:.8;margin-bottom:.5em;display:flex;align-items:center;gap:.7em}
+.ld-cine-kicker::before{content:"";width:16px;height:2px;background:var(--accent,#E3A857)}
 .ld-cine-kicker:empty{display:none}
-.ld-cine-line{font-style:italic;font-size:clamp(17px,2.3vw,30px);line-height:1.25;font-weight:400;max-width:34em}
-.ld-cine-line i{font-style:normal;color:#fff;letter-spacing:.01em}
+.ld-cine-line{font-style:italic;font-size:clamp(18px,2.2vw,30px);line-height:1.3;font-weight:400;max-width:34em;color:var(--ink,#CDD5D8)}
+.ld-cine-line i{font-style:normal;color:#E6ECEE}
 .ld-cine-line .ld-cine-dot{opacity:.55;padding:0 .25em;font-style:normal}
 .ld-cine-hint{position:absolute;top:calc(7vh + 12px);right:max(16px,2vw);max-width:calc(100% - 32px);
-  font:500 11px/1.2 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.14em;
-  color:rgba(230,240,255,.85);background:rgba(0,0,0,.35);padding:6px 10px;border-radius:999px;
+  font:400 12.5px/1.2 var(--font-ui,"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif);
+  color:var(--ink-2,#84929A);background:none;padding:4px 0;border-radius:0;
   opacity:0;transition:opacity .8s ease}
 .ld-cine-hint.show{opacity:1}
-.ld-cine-hint b{color:#ff5468;font-weight:400;animation:ld-cine-rec 1.6s ease-in-out infinite}
-@keyframes ld-cine-rec{50%{opacity:.25}}
+.ld-cine-hint b{display:inline-block;width:6px;height:6px;margin-right:8px;border-radius:50%;background:var(--alarm,#D4634F);font-size:0;vertical-align:1px}
 body.ld-cinema-on .topbar,body.ld-cinema-on .panel,body.ld-cinema-on .ld-ctl,body.ld-cinema-on .ld-chron{
   opacity:0!important;pointer-events:none!important;transition:opacity .8s ease!important}
-@media (max-width:699px){.ld-cine-hint{font-size:10px;letter-spacing:.1em}.ld-cine-cap{bottom:calc(7vh + 18px)}}
-@media (prefers-reduced-motion:reduce){.ld-cine-bar,.ld-cine-cap{transition-duration:.01s;filter:none}.ld-cine-hint b{animation:none}}
+@media (max-width:699px){.ld-cine-cap{bottom:calc(7vh + 18px)}}
+@media (prefers-reduced-motion:reduce){.ld-cine-bar,.ld-cine-cap{transition-duration:.01s}}
 `;
 
 export function createDirector({ renderer, overlayParent = document.body, canvas = null } = {}) {
@@ -73,7 +72,7 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
   root.setAttribute('aria-live', 'polite');
   root.innerHTML = `<div class="ld-cine-bar top"></div><div class="ld-cine-bar bot"></div>
     <div class="ld-cine-cap"><div class="ld-cine-kicker"></div><div class="ld-cine-line"></div></div>
-    <div class="ld-cine-hint"><b>●</b> CINEMA — press C or click to exit</div>`;
+    <div class="ld-cine-hint"><b>●</b>Cinema. Press C or click to exit</div>`;
   root.style.display = 'none';
   overlayParent.appendChild(root);
   const capEl = root.querySelector('.ld-cine-cap');

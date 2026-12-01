@@ -43,8 +43,8 @@ const FILTERS = [
     matrix: { sat: 1.2, contrast: 1.06, bright: 1.04, mul: [1.22, 0.98, 0.72] } },
 ];
 
-const SERIF = "'Cormorant Garamond', 'Cormorant', Georgia, 'Times New Roman', serif";
-const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,500&display=swap';
+const SERIF = '"Spectral", Georgia, serif';
+const SANS = '"IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif';
 const MAX_W = 4096;
 
 const CSS = `
@@ -73,56 +73,52 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
 .ld-photo-vig { background: radial-gradient(ellipse at 50% 50%, transparent 48%, rgba(0, 2, 8, 0.95) 120%); }
 .ld-photo-grain { mix-blend-mode: overlay; background-size: 256px 256px; }
 .ld-photo-grain.on { opacity: 0.16; }
-.ld-photo-cap { position: absolute; color: #eef8ff; font-family: ${SERIF}; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7);
-  opacity: 0; transition: opacity .3s; line-height: 1.15; }
+.ld-photo-cap { position: absolute; color: var(--ink, #CDD5D8); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  opacity: 0; transition: opacity .3s; line-height: 1.2; }
 .ld-photo-cap.on { opacity: 1; }
-.ld-photo-cap b { display: block; font-style: italic; font-weight: 500; font-size: clamp(20px, 3.2vmin, 34px); letter-spacing: .01em; }
-.ld-photo-cap span { display: block; font-size: clamp(12px, 1.6vmin, 16px); letter-spacing: .14em; text-transform: uppercase; opacity: .78; margin-top: 4px; }
+.ld-photo-cap b { display: block; font: italic 400 clamp(20px, 3.2vmin, 34px)/1.15 ${SERIF}; color: #E6ECEE; }
+.ld-photo-cap span { display: block; font: 400 clamp(12.5px, 1.6vmin, 16px)/1.3 ${SANS}; color: var(--ink-2, #84929A); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .ld-photo-flash { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 1065; }
 .ld-photo-flash.go { animation: ld-photo-flash .55s ease-out; }
 @keyframes ld-photo-flash { 0% { opacity: .85; } 100% { opacity: 0; } }
 
 .ld-photo-bar { position: fixed; z-index: 1060; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 0);
-  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; max-width: calc(100vw - 24px);
-  background: var(--ld-panel-bg, linear-gradient(180deg, rgba(14, 32, 58, .82), rgba(5, 13, 30, .88)));
-  border: var(--ld-panel-border, 1px solid rgba(130, 222, 255, .13)); border-radius: 18px;
-  box-shadow: var(--ld-panel-shadow, 0 18px 50px -18px rgba(0, 0, 0, .75));
-  -webkit-backdrop-filter: var(--ld-panel-blur, blur(18px) saturate(150%)); backdrop-filter: var(--ld-panel-blur, blur(18px) saturate(150%));
-  font: 500 12.5px/1 var(--font, ui-sans-serif, system-ui, sans-serif); color: var(--ink, #def1fb);
-  transition: opacity .3s var(--ease, ease), transform .3s var(--ease, ease); }
+  display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; max-width: calc(100vw - 24px);
+  background: var(--hull, #0D151D); border: 1px solid var(--rule, #1F2C37); border-radius: var(--r-2, 6px); box-shadow: none;
+  font: 500 14px/1 var(--font-ui, "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif); color: var(--ink, #CDD5D8);
+  transition: opacity .16s cubic-bezier(.2,.7,.2,1), transform .16s cubic-bezier(.2,.7,.2,1); }
 .ld-photo-bar[hidden] { display: none; }
 .ld-photo-bar:focus { outline: none; }
 /* keep app toasts clear of the toolbar */
 body.ld-photo-on .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
-.ld-photo-bar.enter { opacity: 0; transform: translate(-50%, 14px); }
+.ld-photo-bar.enter { opacity: 0; transform: translate(-50%, 8px); }
 .ld-photo-bar.busy { pointer-events: none; }
-.ld-photo-grp { display: flex; align-items: center; gap: 6px; }
-.ld-photo-k { font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-3, #64819a); margin-right: 2px; }
-.ld-photo-seg { display: flex; padding: 2px; border-radius: 10px; background: rgba(2, 8, 20, .55); border: 1px solid var(--hair, rgba(130, 222, 255, .08)); }
-.ld-photo-btn { appearance: none; border: 0; background: transparent; color: var(--ink-2, #9db8cb); font: inherit; height: 30px; padding: 0 10px;
-  border-radius: 8px; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s; }
-.ld-photo-btn:hover { color: var(--ink, #def1fb); background: rgba(130, 222, 255, .07); }
-.ld-photo-btn[aria-pressed="true"] { color: #031421; background: var(--accent, #66e8ff); }
-.ld-photo-btn:focus-visible, .ld-photo-shoot:focus-visible, .ld-photo-x:focus-visible { outline: 2px solid var(--accent, #66e8ff); outline-offset: 2px; }
-.ld-photo-tog { border: 1px solid var(--line, rgba(130, 222, 255, .13)); }
-.ld-photo-tog[aria-pressed="true"] { color: var(--accent, #66e8ff); background: var(--accent-soft, rgba(102, 232, 255, .14)); border-color: var(--line-2, rgba(130, 222, 255, .26)); }
-.ld-photo-sep { width: 1px; align-self: stretch; margin: 4px 0; background: var(--line, rgba(130, 222, 255, .13)); }
-.ld-photo-shoot { appearance: none; border: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px 0 8px;
-  border-radius: 13px; font: 600 13.5px/1 var(--font, sans-serif); letter-spacing: .02em; color: #031421;
-  background: linear-gradient(180deg, #8ff0ff, #45d9c4); box-shadow: 0 6px 22px -8px rgba(102, 232, 255, .7), inset 0 1px 0 rgba(255, 255, 255, .5);
-  transition: transform .12s, filter .15s; }
-.ld-photo-shoot:hover { filter: brightness(1.08); }
-.ld-photo-shoot:active { transform: scale(.97); }
-.ld-photo-shoot .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(3, 20, 33, .75); display: grid; place-items: center; }
-.ld-photo-shoot .dot::after { content: ''; width: 14px; height: 14px; border-radius: 50%; background: rgba(3, 20, 33, .8); }
-.ld-photo-shoot kbd, .ld-photo-x kbd { font: 500 10px var(--mono, monospace); opacity: .6; }
-.ld-photo-x { appearance: none; cursor: pointer; height: 42px; min-width: 42px; padding: 0 12px; border-radius: 13px; display: flex; align-items: center; gap: 6px;
-  background: rgba(2, 8, 20, .5); color: var(--ink-2, #9db8cb); border: 1px solid var(--line, rgba(130, 222, 255, .13)); font: inherit; }
-.ld-photo-x:hover { color: var(--ink, #def1fb); border-color: var(--line-2, rgba(130, 222, 255, .26)); }
+.ld-photo-grp { display: flex; align-items: center; gap: 8px; }
+.ld-photo-k { font-size: 12.5px; font-weight: 400; color: var(--ink-2, #84929A); }
+.ld-photo-seg { display: flex; padding: 0; border-radius: var(--r-1, 2px); background: transparent; border: 1px solid var(--rule-2, #2A3A47); overflow: hidden; }
+.ld-photo-btn { appearance: none; border: 0; background: transparent; color: var(--ink-2, #84929A); font: inherit; font-weight: 400; height: 30px; padding: 0 10px;
+  border-radius: 0; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; transition: background .15s, color .15s; }
+.ld-photo-seg .ld-photo-btn + .ld-photo-btn { border-left: 1px solid var(--rule-2, #2A3A47); }
+.ld-photo-btn:hover { color: var(--ink, #CDD5D8); background: var(--hull-2, #131E28); }
+.ld-photo-btn[aria-pressed="true"] { color: var(--ink, #CDD5D8); background: var(--hull-2, #131E28); box-shadow: inset 0 -2px 0 var(--accent, #E3A857); }
+.ld-photo-btn:focus-visible, .ld-photo-shoot:focus-visible, .ld-photo-x:focus-visible { outline: 2px solid var(--accent, #E3A857); outline-offset: 2px; }
+.ld-photo-tog { border: 1px solid var(--rule-2, #2A3A47); border-radius: var(--r-1, 2px); }
+.ld-photo-tog[aria-pressed="true"] { border-color: var(--rule-2, #2A3A47); }
+.ld-photo-sep { width: 1px; align-self: stretch; margin: 2px 0; background: var(--rule, #1F2C37); }
+.ld-photo-shoot { appearance: none; border: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 10px;
+  border-radius: var(--r-1, 2px); font: 600 14px/1 var(--font-ui, "IBM Plex Sans Condensed", system-ui, sans-serif); color: var(--accent-ink, #1A1206);
+  background: var(--accent, #E3A857); box-shadow: none; transition: background .15s; }
+.ld-photo-shoot:hover { background: #EDB86C; }
+.ld-photo-shoot .dot { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; }
+.ld-photo-shoot .dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.ld-photo-shoot kbd, .ld-photo-x kbd { font: 400 12.5px var(--font-ui, system-ui, sans-serif); opacity: .65; }
+.ld-photo-x { appearance: none; cursor: pointer; height: 34px; min-width: 34px; padding: 0 10px; border-radius: var(--r-1, 2px); display: flex; align-items: center; gap: 6px;
+  background: transparent; color: var(--ink-2, #84929A); border: 1px solid transparent; font: inherit; font-weight: 400; }
+.ld-photo-x:hover { color: var(--ink, #CDD5D8); background: var(--hull-2, #131E28); }
 .ld-photo-x span { font-size: 18px; line-height: 1; }
 .ld-photo-hint { position: fixed; z-index: 1060; top: calc(16px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
-  font: 600 10.5px/1 var(--font, sans-serif); letter-spacing: .2em; text-transform: uppercase; color: rgba(222, 241, 251, .62);
-  padding: 8px 14px; border-radius: 999px; background: rgba(2, 8, 20, .45); border: 1px solid var(--hair, rgba(130, 222, 255, .08));
+  font: 400 12.5px/1 var(--font-ui, "IBM Plex Sans Condensed", system-ui, sans-serif); color: var(--ink, #CDD5D8);
+  padding: 8px 12px; border-radius: var(--r-2, 6px); background: var(--hull, #0D151D); border: 1px solid var(--rule, #1F2C37);
   pointer-events: none; white-space: nowrap; transition: opacity .6s; }
 .ld-photo-hint[hidden] { display: none; }
 .ld-photo-hint.fade { opacity: 0; }
@@ -133,7 +129,7 @@ body.ld-photo-on .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) 
   body.ld-photo-on .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 @media (max-width: 699px) {
-  .ld-photo-bar { width: calc(100vw - 20px); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); gap: 8px; border-radius: 16px; }
+  .ld-photo-bar { width: calc(100vw - 20px); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); gap: 8px; border-radius: var(--r-2, 6px); }
   .ld-photo-grp { width: 100%; justify-content: space-between; }
   .ld-photo-grp.tog { width: auto; }
   .ld-photo-seg { flex: 1; }
@@ -141,7 +137,8 @@ body.ld-photo-on .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) 
   .ld-photo-tog { flex: 0 0 auto; padding: 0 12px; }
   .ld-photo-k { width: 44px; }
   .ld-photo-grp.act { width: auto; flex: 1; justify-content: flex-end; }
-  .ld-photo-shoot { flex: 1; justify-content: center; }
+  .ld-photo-shoot { flex: 1; justify-content: center; height: 40px; }
+  .ld-photo-x { height: 40px; }
   .ld-photo-shoot kbd, .ld-photo-x kbd { display: none; }
   body.ld-photo-on .toast { bottom: calc(196px + env(safe-area-inset-bottom, 0px)) !important; }
 }
@@ -234,7 +231,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
   const fx = [tint, vig, grain];
   for (const n of fx) n.hidden = true;
   const flash = h('div', { class: 'ld-photo-flash' });
-  const hint = h('div', { class: 'ld-photo-hint', hidden: '' , text: 'Photo mode · drag to frame · scroll to zoom' });
+  const hint = h('div', { class: 'ld-photo-hint', hidden: '' , text: 'Photo mode. Drag to frame, scroll to zoom' });
 
   const segBtns = (items, onPick, label) => {
     const seg = h('div', { class: 'ld-photo-seg', role: 'group', 'aria-label': label });
@@ -252,7 +249,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
   const grainBtn = h('button', { class: 'ld-photo-btn ld-photo-tog', type: 'button', 'aria-pressed': 'false', text: 'Grain' });
   const shootBtn = h('button', { class: 'ld-photo-shoot', type: 'button', 'aria-label': 'Capture photo (Enter)',
     html: '<span class="dot" aria-hidden="true"></span><span class="lbl">Capture</span><kbd>↵</kbd>' });
-  const exitBtn = h('button', { class: 'ld-photo-x', type: 'button', 'aria-label': 'Exit photo mode (Esc)', title: 'Exit photo mode · Esc',
+  const exitBtn = h('button', { class: 'ld-photo-x', type: 'button', 'aria-label': 'Exit photo mode (Esc)', title: 'Exit photo mode (Esc)',
     html: '<span aria-hidden="true">×</span><kbd>Esc</kbd>' });
   capBtn.addEventListener('click', (e) => { opts.caption = !opts.caption; sync(); if (e.detail > 0) capBtn.blur(); });
   grainBtn.addEventListener('click', (e) => { opts.grain = !opts.grain; sync(); if (e.detail > 0) grainBtn.blur(); });
@@ -337,7 +334,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
     const sp = best && world.species && world.species.get(best.speciesId);
     return {
       name: sp ? sp.name : 'The open abyss',
-      meta: `Tide ${tideOf(world.tick || 0)} · seed ${world.seed}`,
+      meta: `Tide ${tideOf(world.tick || 0)}, seed ${world.seed}`,
     };
   }
   function updateCaption() {
@@ -349,15 +346,9 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
   }
 
   // ---------- enter / exit ----------
-  function ensureFont() {
-    if (document.getElementById('ld-photo-font')) return;
-    document.head.append(h('link', { id: 'ld-photo-font', rel: 'stylesheet', href: FONT_HREF }));
-  }
-
   function enter() {
     if (active) return;
     active = true;
-    ensureFont();
     const st = getState() || {};
     prevPaused = !!st.paused;
     setPaused(true);
@@ -440,7 +431,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
     if (!document.fonts || !document.fonts.load) return;
     try {
       await Promise.race([
-        Promise.all([document.fonts.load(`italic 500 ${px}px 'Cormorant Garamond'`), document.fonts.load(`500 ${px}px 'Cormorant Garamond'`)]),
+        Promise.all([document.fonts.load(`italic 400 ${px}px "Spectral"`), document.fonts.load(`400 ${px}px "IBM Plex Sans Condensed"`)]),
         new Promise((r) => setTimeout(r, 1200)),
       ]);
     } catch { /* fall back to Georgia */ }
@@ -529,25 +520,27 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
         shade.addColorStop(1, 'rgba(0,3,10,0.45)');
         g.fillStyle = shade;
         g.fillRect(0, oh - pad * 4.5, ow, pad * 4.5);
-        g.shadowColor = 'rgba(0,0,0,0.65)';
-        g.shadowBlur = nameSize * 0.5;
-        g.fillStyle = 'rgba(238,248,255,0.96)';
-        g.font = `italic 500 ${nameSize}px ${SERIF}`;
+        g.shadowColor = 'rgba(0,0,0,0.6)';
+        g.shadowBlur = nameSize * 0.12;
+        g.shadowOffsetY = nameSize * 0.03;
+        g.fillStyle = '#E6ECEE';
+        g.font = `italic 400 ${nameSize}px ${SERIF}`;
         g.textAlign = 'left';
         const metaY = oh - pad;
         const nameY = metaY - metaSize * 1.7;
         g.fillText(info.name, pad, nameY);
-        g.font = `500 ${metaSize}px ${SERIF}`;
-        g.fillStyle = 'rgba(238,248,255,0.78)';
-        spaced(g, info.meta.toUpperCase(), pad, metaY, metaSize * 0.16);
+        g.font = `400 ${metaSize * 1.08}px ${SANS}`;
+        g.fillStyle = 'rgba(205,213,216,0.82)';
+        spaced(g, info.meta, pad, metaY, 0);
         g.shadowBlur = 0;
+        g.shadowOffsetY = 0;
         g.shadowColor = 'transparent';
       }
       // watermark
       const wmSize = Math.max(6.5 * k, u * 1.15);
-      g.font = `600 ${wmSize}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
-      g.fillStyle = 'rgba(222,241,251,0.5)';
-      spaced(g, 'LUMEN DEEP', ow - pad * 0.8, oh - pad * 0.8, wmSize * 0.28, 'right');
+      g.font = `italic 400 ${wmSize * 1.25}px ${SERIF}`;
+      g.fillStyle = 'rgba(205,213,216,0.5)';
+      spaced(g, 'Lumen Deep', ow - pad * 0.8, oh - pad * 0.8, 0, 'right');
 
       const blob = await new Promise((res) => out.toBlob(res, 'image/png'));
       if (!blob) throw new Error('encoding failed');

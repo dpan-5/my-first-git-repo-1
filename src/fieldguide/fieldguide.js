@@ -265,15 +265,14 @@ const CSS = `
 .ld-guide-btn{min-height:36px}
 .ld-guide-btn.ld-guide-primary{border-color:var(--accent,#E3A857);background:var(--accent,#E3A857);color:var(--accent-ink,#1A1206);font-weight:600}
 .ld-guide-btn.ld-guide-primary:hover{background:#EDB86C;color:var(--accent-ink,#1A1206)}
-.ld-guide-recs{padding:16px 28px 28px;display:table;width:100%;box-sizing:border-box;border-collapse:collapse}
-.ld-guide-rec{display:table-row;text-align:left;cursor:pointer;color:inherit;font:inherit;border:0;border-bottom:1px solid var(--rule,#1F2C37);background:none;width:100%}
+.ld-guide-recs{padding:12px 28px 28px;display:block}
+.ld-guide-rec{display:grid;grid-template-columns:44px minmax(9em,13em) minmax(10em,18em) 1fr;align-items:center;gap:0 20px;width:100%;padding:8px 0;
+  text-align:left;cursor:pointer;color:inherit;font:inherit;border:0;border-bottom:1px solid var(--rule,#1F2C37);border-radius:0;background:none}
 .ld-guide-rec:hover{background:var(--hull-2,#131E28)}
-.ld-guide-rec>canvas,.ld-guide-rec>span{display:table-cell;vertical-align:middle}
-.ld-guide-rec canvas{width:44px;height:44px;margin:8px 0;border-radius:var(--r-1,2px)}
-.ld-guide-rec>span{padding:10px 0 10px 16px}
-.ld-guide-rec>span>div{display:inline-block;vertical-align:baseline}
-.ld-guide-rk{width:12em;font-size:14px;color:var(--ink-2,#84929A)}
-.ld-guide-rn{width:16em;font:italic 17px/1.3 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);margin:0 16px 0 0}
+.ld-guide-rec>span{display:contents}
+.ld-guide-rec canvas{width:44px;height:44px;border-radius:var(--r-1,2px)}
+.ld-guide-rk{font-size:14px;color:var(--ink-2,#84929A)}
+.ld-guide-rn{font:italic 17px/1.3 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8);margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ld-guide-rv{font-size:14px;color:var(--ink,#CDD5D8);font-variant-numeric:tabular-nums}
 @media (max-width:820px){
   .ld-guide-modal{width:100vw;height:100%;border-radius:0;border:0;grid-template-columns:1fr;grid-template-rows:auto auto 1fr}
@@ -290,9 +289,9 @@ const CSS = `
   .ld-guide-fig{min-height:0;height:min(48vh,320px);border-right:0;border-bottom:1px solid var(--rule,#1F2C37)}
   .ld-guide-info{padding:18px 16px 24px;gap:20px}
   .ld-guide-latin{font-size:28px}
-  .ld-guide-recs{padding:8px 16px 20px}
-  .ld-guide-rk,.ld-guide-rn{width:auto;display:block!important}
-  .ld-guide-rec>span>div{display:block}
+  .ld-guide-recs{padding:4px 16px 20px}
+  .ld-guide-rec{grid-template-columns:44px 1fr;gap:2px 14px}
+  .ld-guide-rec canvas{grid-row:span 3}
 }
 @media (prefers-reduced-motion:reduce){.ld-guide-root,.ld-guide-modal{transition:none}}
 `;
