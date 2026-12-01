@@ -57,7 +57,7 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
 }
 .ld-photo-layer { position: fixed; inset: 0; pointer-events: none; z-index: 1055; }
 .ld-photo-layer[hidden] { display: none; }
-.ld-photo-frame { position: absolute; box-shadow: 0 0 0 200vmax rgba(1, 5, 12, 0.62); outline: 1px solid rgba(220, 245, 255, 0.28);
+.ld-photo-frame { position: absolute; box-shadow: 0 0 0 200vmax rgba(1, 4, 10, 0.74); outline: 1px solid rgba(220, 245, 255, 0.28);
   transition: left .35s var(--ease, ease), top .35s var(--ease, ease), width .35s var(--ease, ease), height .35s var(--ease, ease); }
 .ld-photo-frame.free { box-shadow: none; outline-color: transparent; }
 .ld-photo-frame i { position: absolute; background: rgba(220, 245, 255, 0.11); }
@@ -70,7 +70,7 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
 .ld-photo-tint { mix-blend-mode: soft-light; }
 .ld-photo-vig { background: radial-gradient(ellipse at 50% 50%, transparent 48%, rgba(0, 2, 8, 0.95) 120%); }
 .ld-photo-grain { mix-blend-mode: overlay; background-size: 256px 256px; }
-.ld-photo-grain.on { opacity: 0.5; }
+.ld-photo-grain.on { opacity: 0.16; }
 .ld-photo-cap { position: absolute; color: #eef8ff; font-family: ${SERIF}; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.7);
   opacity: 0; transition: opacity .3s; line-height: 1.15; }
 .ld-photo-cap.on { opacity: 1; }
@@ -89,6 +89,9 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
   font: 500 12.5px/1 var(--font, ui-sans-serif, system-ui, sans-serif); color: var(--ink, #def1fb);
   transition: opacity .3s var(--ease, ease), transform .3s var(--ease, ease); }
 .ld-photo-bar[hidden] { display: none; }
+.ld-photo-bar:focus { outline: none; }
+/* keep app toasts clear of the toolbar */
+body.ld-photo-on .toast { bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important; }
 .ld-photo-bar.enter { opacity: 0; transform: translate(-50%, 14px); }
 .ld-photo-bar.busy { pointer-events: none; }
 .ld-photo-grp { display: flex; align-items: center; gap: 6px; }
@@ -125,6 +128,7 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
 @media (max-width: 1099px) {
   .ld-photo-bar { flex-wrap: wrap; justify-content: center; padding: 10px; row-gap: 8px; width: max-content; }
   .ld-photo-sep { display: none; }
+  body.ld-photo-on .toast { bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 @media (max-width: 699px) {
   .ld-photo-bar { width: calc(100vw - 20px); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); gap: 8px; border-radius: 16px; }
@@ -137,6 +141,7 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
   .ld-photo-grp.act { width: auto; flex: 1; justify-content: flex-end; }
   .ld-photo-shoot { flex: 1; justify-content: center; }
   .ld-photo-shoot kbd, .ld-photo-x kbd { display: none; }
+  body.ld-photo-on .toast { bottom: calc(196px + env(safe-area-inset-bottom, 0px)) !important; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ld-photo-frame, .ld-photo-bar, .ld-photo-tint, .ld-photo-vig, .ld-photo-grain, .ld-photo-cap, .ld-photo-hint { transition: none; }
@@ -167,7 +172,7 @@ function getNoiseTile() {
   const img = g.createImageData(256, 256);
   const d = img.data;
   for (let i = 0; i < d.length; i += 4) {
-    const v = Math.random() * 255;
+    const v = 128 + (Math.random() + Math.random() - 1) * 90;   // soft triangular noise around mid-grey
     d[i] = d[i + 1] = d[i + 2] = v;
     d[i + 3] = 255;
   }
@@ -250,7 +255,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
   shootBtn.addEventListener('click', () => capture());
   exitBtn.addEventListener('click', () => exit());
 
-  const bar = h('div', { class: 'ld-photo-bar', role: 'toolbar', 'aria-label': 'Photo mode', hidden: '' }, [
+  const bar = h('div', { class: 'ld-photo-bar', role: 'toolbar', 'aria-label': 'Photo mode', tabindex: '-1', hidden: '' }, [
     h('div', { class: 'ld-photo-grp' }, [h('span', { class: 'ld-photo-k', text: 'Frame' }), aspectSeg.seg]),
     h('div', { class: 'ld-photo-sep' }),
     h('div', { class: 'ld-photo-grp' }, [h('span', { class: 'ld-photo-k', text: 'Look' }), filterSeg.seg]),
@@ -377,7 +382,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
     sync();
     capTimer = setInterval(updateCaption, 350);
     window.addEventListener('resize', layout);
-    try { shootBtn.focus({ preventScroll: true }); } catch { /* ignore */ }
+    try { bar.focus({ preventScroll: true }); } catch { /* ignore */ }
   }
 
   function exit() {
@@ -497,7 +502,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
       if (opts.grain) {
         g.save();
         g.globalCompositeOperation = 'overlay';
-        g.globalAlpha = 0.22;
+        g.globalAlpha = 0.16;
         const pat = g.createPattern(getNoiseTile(), 'repeat');
         const gs = Math.max(1, k * 0.75);
         g.scale(gs, gs);
