@@ -422,6 +422,7 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
   function onWheel() { stop(); }
   function onKey(e) {
     if (e.key === 'c' || e.key === 'C') return;
+    if (e.key === 'r' || e.key === 'R') return; // record a clip of the cinema shot
     if (e.ctrlKey || e.metaKey) return; // Ctrl/Cmd shortcuts (save/load) pass through
     if (['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'].includes(e.key)) return;
     stop();

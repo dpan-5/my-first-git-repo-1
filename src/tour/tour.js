@@ -349,7 +349,9 @@ export function createTour({ ui, renderer, getWorld, onSelect } = {}) {
     index = clamp(i, 0, STEPS.length - 1);
     const step = STEPS[index];
     const phone = phoneMq.matches;
-    if (step.target === 'creature') {
+    if (step.target === 'creature' && !selectedOnce) {
+      // Only pick a creature the first time; never override the user's own (de)selection.
+      selectedOnce = true;
       const c = liveliest();
       creatureId = c ? c.id : null;
       if (c) onSelect?.(c.id);
@@ -418,9 +420,15 @@ export function createTour({ ui, renderer, getWorld, onSelect } = {}) {
     setTimeout(() => { if (!active && r.isConnected) r.remove(); }, reduced.matches ? 0 : 400);
   }
 
+  // Opening any panel ends the tour, so the card never covers the panel or eats its Esc.
+  function onPanelOpen(e) { if (active && e.detail !== 'inspector') teardown(); }
+  let selectedOnce = false;
+
   function start() {
     clearTimeout(autoTimer);
     if (active) teardown();
+    selectedOnce = false;
+    window.addEventListener('ld:panel-open', onPanelOpen);
     ensureDom();
     if (!root.isConnected) document.body.append(root);
     active = true;
@@ -445,7 +453,7 @@ export function createTour({ ui, renderer, getWorld, onSelect } = {}) {
 
   return {
     start,
-    stop() { teardown(); },
+    stop() { teardown(); window.removeEventListener('ld:panel-open', onPanelOpen); },
     maybeAutoStart,
     get active() { return active; },
     get step() { return active ? STEPS[index].id : null; },

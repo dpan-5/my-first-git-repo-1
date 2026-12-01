@@ -15,6 +15,7 @@ import { createLab } from './lab/lab.js';
 import { createLensPicker } from './lens/lens.js';
 import { createPhotoMode } from './photo/photo.js';
 import { createMinimap } from './minimap/minimap.js';
+import { createRecorder } from './recorder/recorder.js';
 import { createTour } from './tour/tour.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
@@ -144,10 +145,12 @@ const togglePhoto = () => { if (!state.started) return; if (director.enabled) di
 const minimap = createMinimap({ renderer, getWorld: () => state.world, getCanvas: () => canvas, getSelectedId: () => state.selectedId });
 minimap.hide(); // revealed once the dive starts (desktop/tablet only)
 let minimapRevealed = false;
+const recorder = createRecorder({ canvas, notify: (m) => notify(m) });
+const toggleRecord = () => { if (recorder.supported) recorder.toggle(); else notify('Recording is not supported in this browser'); };
 const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
 
 const panels = {
-  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel, lab, lens: lenses, photo: { toggle: togglePhoto },
+  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel, lab, lens: lenses, photo: { toggle: togglePhoto }, record: { toggle: toggleRecord },
   cinema: { toggle: () => { if (state.started) director.toggle(); } },
   guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
 };
@@ -252,6 +255,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (k === 'c') { if (state.started && !photo.active) director.toggle(); e.preventDefault(); }
   if (k === 'k') { togglePhoto(); e.preventDefault(); }
+  if (k === 'r') { toggleRecord(); e.preventDefault(); }
   if (k === 'n') { minimap.toggle(); e.preventDefault(); }
   if (k === 'v') { if (e.shiftKey) lenses.cycle(); else lenses.toggle(); e.preventDefault(); }
   if (k === 'l') { lab.toggle(); e.preventDefault(); }
@@ -386,4 +390,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, lab, lenses, photo, minimap, chronPanel, chalPanel, tlPanel, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, lab, lenses, photo, minimap, recorder, chronPanel, chalPanel, tlPanel, step, drainEvents };
