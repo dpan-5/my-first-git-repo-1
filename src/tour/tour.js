@@ -20,51 +20,51 @@ const AUTO_DELAY = 2500;
 const STEPS = [
   {
     id: 'welcome',
-    title: 'Welcome to the deep',
-    text: 'Every glow is a living creature with a genome and a tiny brain. Here’s one of the liveliest — we’ve picked it out for you.',
-    short: 'Every glow is a living creature with a genome and a tiny brain. Here’s a lively one.',
+    title: 'Every light is a creature',
+    text: 'Each one carries its own genome and a small neural brain. The ring marks one of the more active ones.',
+    short: 'Each one carries its own genome and a small brain. The ring marks an active one.',
     target: 'creature',
   },
   {
     id: 'inspector',
-    title: 'The Inspector',
-    text: 'Its body, traits, energy and family tree live here. Click any creature to inspect it, or follow it with the camera.',
-    short: 'Tap Inspect for its traits, energy and lineage — or tap any creature.',
+    title: 'Inspector',
+    text: 'Body, traits, energy and family tree of the selected creature. Click any creature to inspect it or follow it with the camera.',
+    short: 'Inspect shows the selected creature’s traits, energy and lineage. Tap any creature to select it.',
     target: (phone) => pick(phone ? ['.hud .dock .tab[data-key="inspector"]', '.hud .dock'] : ['.panel-inspector:not(.is-empty)', '.panel-inspector', '.hud .dock']),
   },
   {
     id: 'speed',
-    title: 'Time & food',
-    text: 'Speed evolution up to 8× (keys 1–5, Space pauses). The Feed tool (F) lets you scatter plankton where you click.',
-    short: 'Speed time up to 8×. Feed scatters plankton where you tap.',
+    title: 'Time and food',
+    text: 'Run time up to 8× with keys 1–5; Space pauses. The Feed tool (F) drops plankton where you click.',
+    short: 'Run time up to 8×. Feed drops plankton where you tap.',
     target: () => [q('.seg-speed'), q('[aria-label="Feed tool (F)"]')],
   },
   {
     id: 'env',
-    title: 'Play god',
-    text: 'Environment (E) holds the dials of the ocean — plankton, mutation, predators — and god powers: blooms, red tides, ice ages.',
-    short: 'Env holds the ocean’s dials and god powers: blooms, red tides, ice ages.',
+    title: 'Environment',
+    text: 'Environment (E) sets plankton, mutation and predation, and holds one-off interventions: blooms, red tides, ice ages.',
+    short: 'Env sets the ocean’s conditions and holds interventions such as blooms and ice ages.',
     target: () => q('[aria-label="Environment (E)"]'),
   },
   {
     id: 'chronicle',
-    title: 'The Chronicle',
-    text: 'A naturalist writes your world’s history as it happens — founders, new species, elegies for the extinct. Press J.',
-    short: 'A naturalist writes your world’s history as it happens.',
+    title: 'Chronicle',
+    text: 'A running natural history of this sea: founders, new species and extinctions. Press J to open it.',
+    short: 'A running natural history of this sea.',
     target: () => q('[aria-label="Chronicle (J)"]'),
   },
   {
     id: 'history',
     title: 'Deep time',
-    text: 'The Tree of Life (T) maps every species that ever lived, the Field Guide (G) draws each one, and the Timeline (Y) lets you rewind and branch.',
-    short: 'Tree of Life, Field Guide and Timeline: every species, drawn, and rewindable.',
+    text: 'The tree of life (T) maps every species so far, the field guide (G) draws each one, and the timeline (Y) rewinds and branches the run.',
+    short: 'Tree of life, field guide and timeline: every species, drawn, with rewind.',
     target: () => [q('[aria-label="Tree of Life (T)"]'), q('[aria-label="Field Guide (G)"]'), q('[aria-label^="Timeline"]')],
   },
   {
     id: 'cinema',
-    title: 'Sit back',
-    text: 'Press C for Cinema mode: a documentary director follows hunts, blooms and brand-new species. Enjoy the dive.',
-    short: 'Tap Film for Cinema mode — a documentary director takes the camera.',
+    title: 'Cinema',
+    text: 'Press C for cinema mode. The camera then follows hunts, blooms and new species on its own.',
+    short: 'Film hands the camera to an automatic director.',
     target: () => q('[aria-label="Cinema mode (C)"]'),
     last: true,
   },
@@ -89,63 +89,49 @@ function union(rects) {
 }
 
 const CSS = `
-.ld-tour-root { position: fixed; inset: 0; z-index: 1050; pointer-events: none; font-family: var(--font, ui-sans-serif, system-ui, sans-serif); }
-.ld-tour-vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .6s ease;
-  background: radial-gradient(130% 110% at 50% 50%, transparent 55%, rgba(0, 4, 12, .42) 100%); }
-.ld-tour-root.is-on .ld-tour-vignette { opacity: 1; }
-.ld-tour-ring { position: absolute; left: 0; top: 0; pointer-events: none; border-radius: 12px; opacity: 0;
-  border: 1.5px solid var(--accent, #66e8ff);
-  box-shadow: 0 0 0 4px rgba(102, 232, 255, .12), 0 0 22px 2px rgba(102, 232, 255, .35), inset 0 0 14px rgba(102, 232, 255, .18);
-  transition: opacity .35s ease; will-change: transform, width, height; }
-.ld-tour-ring.is-on { opacity: 1; animation: ld-tour-pulse 2.4s ease-in-out infinite; }
+.ld-tour-root { position: fixed; inset: 0; z-index: 1050; pointer-events: none; font-family: var(--font-ui, "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif); }
+.ld-tour-vignette { display: none; }
+.ld-tour-ring { position: absolute; left: 0; top: 0; pointer-events: none; border-radius: var(--r-2, 6px); opacity: 0;
+  border: 1.5px solid var(--accent, #E3A857); transition: opacity .16s ease; will-change: transform, width, height; }
+.ld-tour-ring.is-on { opacity: 1; }
 .ld-tour-ring.is-round { border-radius: 50%; }
-@keyframes ld-tour-pulse { 0%, 100% { box-shadow: 0 0 0 4px rgba(102,232,255,.12), 0 0 22px 2px rgba(102,232,255,.35), inset 0 0 14px rgba(102,232,255,.18); }
-  50% { box-shadow: 0 0 0 9px rgba(102,232,255,.04), 0 0 30px 6px rgba(102,232,255,.22), inset 0 0 14px rgba(102,232,255,.12); } }
 
-.ld-tour-card { position: absolute; left: 0; top: 0; width: 304px; max-width: calc(100vw - 24px); pointer-events: auto;
-  padding: 16px 16px 12px; border-radius: var(--r, 14px); color: var(--ink, #def1fb);
-  background: var(--ld-panel-bg, linear-gradient(180deg, rgba(14, 32, 58, .86), rgba(5, 13, 30, .9)));
-  border: var(--ld-panel-border, 1px solid rgba(130, 222, 255, .13));
-  border-color: rgba(130, 222, 255, .28);
-  box-shadow: var(--ld-panel-shadow, 0 18px 50px -18px rgba(0,0,0,.75)), 0 0 40px -12px rgba(102, 232, 255, .35);
-  -webkit-backdrop-filter: var(--ld-panel-blur, blur(18px) saturate(150%)); backdrop-filter: var(--ld-panel-blur, blur(18px) saturate(150%));
-  opacity: 0; transform: translateY(6px) scale(.98); transition: opacity .3s ease, transform .3s var(--ease, ease); }
+.ld-tour-card { position: absolute; left: 0; top: 0; width: 300px; max-width: calc(100vw - 24px); pointer-events: auto;
+  padding: 16px 16px 12px; border-radius: var(--r-2, 6px); color: var(--ink, #CDD5D8);
+  background: var(--hull-2, #131E28); border: 1px solid var(--rule-2, #2A3A47);
+  box-shadow: var(--shadow-modal, 0 24px 64px rgba(0,0,0,.55));
+  opacity: 0; transform: scale(.98); transition: opacity .18s ease, transform .18s cubic-bezier(.2,.7,.2,1); }
 .ld-tour-card.is-on { opacity: 1; transform: none; }
-.ld-tour-card.is-swap { opacity: 0; transform: translateY(4px); transition-duration: .14s; }
-.ld-tour-arrow { position: absolute; width: 14px; height: 14px; left: 0; top: 0; pointer-events: none;
-  background: rgb(12, 28, 52); border: 1px solid rgba(130, 222, 255, .28); transform: rotate(45deg); }
+.ld-tour-card.is-swap { opacity: 0; transform: none; transition-duration: .12s; }
+.ld-tour-arrow { position: absolute; width: 12px; height: 12px; left: 0; top: 0; pointer-events: none;
+  background: var(--hull-2, #131E28); border: 1px solid var(--rule-2, #2A3A47); transform: rotate(45deg); }
 .ld-tour-arrow[data-side="up"] { border-right: 0; border-bottom: 0; }
-.ld-tour-arrow[data-side="down"] { border-left: 0; border-top: 0; background: rgb(6, 15, 33); }
+.ld-tour-arrow[data-side="down"] { border-left: 0; border-top: 0; }
 .ld-tour-arrow[data-side="left"] { border-right: 0; border-top: 0; }
 .ld-tour-arrow[data-side="right"] { border-left: 0; border-bottom: 0; }
 .ld-tour-arrow[hidden] { display: none; }
-.ld-tour-step { font: 600 10.5px/1 var(--mono, ui-monospace, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--accent-2, #45d9c4); margin: 0 0 7px; }
-.ld-tour-title { margin: 0 0 6px; font-size: 16px; font-weight: 600; letter-spacing: .01em; }
-.ld-tour-text { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2, #9db8cb); }
-.ld-tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.ld-tour-dots { display: flex; gap: 5px; flex: 1; }
-.ld-tour-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(160, 210, 235, .22); transition: background .25s, width .25s; }
-.ld-tour-dot.is-done { background: rgba(102, 232, 255, .45); }
-.ld-tour-dot.is-cur { width: 16px; border-radius: 3px; background: var(--accent, #66e8ff); box-shadow: 0 0 8px rgba(102, 232, 255, .6); }
-.ld-tour-btn { height: 32px; padding: 0 12px; border-radius: var(--r-sm, 9px); font: 500 12.5px/1 var(--font, system-ui, sans-serif);
-  cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--ink-3, #64819a); }
-.ld-tour-btn:hover { color: var(--ink, #def1fb); }
-.ld-tour-btn:focus-visible { outline: 2px solid var(--accent, #66e8ff); outline-offset: 2px; }
-.ld-tour-next { color: #031420; font-weight: 600; background: linear-gradient(180deg, #7aeeff, #3fd3e6); border-color: rgba(160, 245, 255, .6);
-  box-shadow: 0 0 18px -4px rgba(102, 232, 255, .7); }
-.ld-tour-next:hover { color: #031420; filter: brightness(1.08); }
-.ld-tour-kbd { font: 500 10px/1 var(--mono, ui-monospace, monospace); opacity: .6; margin-left: 6px; }
+.ld-tour-step { font-size: 12.5px; line-height: 1; font-variant-numeric: tabular-nums; color: var(--ink-2, #84929A); margin: 0 0 8px; }
+.ld-tour-title { margin: 0 0 6px; font-size: 17px; line-height: 1.25; font-weight: 600; color: var(--ink, #CDD5D8); }
+.ld-tour-text { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2, #84929A); }
+.ld-tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 16px; }
+.ld-tour-dots { display: flex; gap: 4px; flex: 1; }
+.ld-tour-dot { width: 10px; height: 2px; border-radius: 1px; background: var(--rule-2, #2A3A47); }
+.ld-tour-dot.is-done { background: var(--ink-3, #4E5C65); }
+.ld-tour-dot.is-cur { background: var(--accent, #E3A857); }
+.ld-tour-btn { height: 30px; padding: 0 12px; border-radius: var(--r-1, 2px); font: 500 14px/1 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer; border: 1px solid transparent; background: transparent; color: var(--ink-2, #84929A); }
+.ld-tour-btn:hover { color: var(--ink, #CDD5D8); }
+.ld-tour-btn:focus-visible { outline: 2px solid var(--accent, #E3A857); outline-offset: 2px; }
+.ld-tour-next { color: var(--accent-ink, #1A1206); font-weight: 600; background: var(--accent, #E3A857); border-color: var(--accent, #E3A857); }
+.ld-tour-next:hover { color: var(--accent-ink, #1A1206); background: #EBB66B; }
+.ld-tour-kbd { display: none; }
 @media (max-width: 699px) {
   .ld-tour-card { width: auto; padding: 14px 14px 10px; }
-  .ld-tour-title { font-size: 15px; }
-  .ld-tour-text { font-size: 13.5px; }
+  .ld-tour-title { font-size: 16px; }
   .ld-tour-btn { height: 40px; padding: 0 14px; }
-  .ld-tour-kbd { display: none; }
 }
-@media (pointer: coarse) { .ld-tour-kbd { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .ld-tour-ring.is-on { animation: none; }
-  .ld-tour-card, .ld-tour-ring, .ld-tour-vignette, .ld-tour-dot { transition: none; }
+  .ld-tour-card, .ld-tour-ring { transition: none; }
 }
 `;
 
@@ -374,7 +360,7 @@ export function createTour({ ui, renderer, getWorld, onSelect } = {}) {
       els.step.textContent = `${index + 1} of ${STEPS.length}`;
       els.title.textContent = step.title;
       els.text.textContent = phone ? step.short : step.text;
-      els.next.innerHTML = step.last ? 'Start diving' : 'Next<span class="ld-tour-kbd">→</span>';
+      els.next.textContent = step.last ? 'Finish tour' : 'Next';
       els.skip.hidden = !!step.last;
       [...els.dots.children].forEach((d, k) => { d.classList.toggle('is-cur', k === index); d.classList.toggle('is-done', k < index); });
       layout(true);
@@ -394,7 +380,7 @@ export function createTour({ ui, renderer, getWorld, onSelect } = {}) {
   function finish(farewell) {
     markToured();
     teardown();
-    if (farewell) ui?.toast?.(phoneMq.matches ? 'Happy diving — the deep is yours' : 'Happy diving — press ? any time for shortcuts', 3200);
+    if (farewell) ui?.toast?.(phoneMq.matches ? 'Tour finished' : 'Tour finished. Press ? for shortcuts', 3200);
   }
 
   function onKey(e) {

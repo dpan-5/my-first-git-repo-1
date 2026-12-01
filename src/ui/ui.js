@@ -80,11 +80,11 @@ export function createUI(opts = {}) {
   statFps.node.classList.add('stat-fps');
   const seasonDial = createSeasonDial({ onTap: (msg) => toast(msg) });
 
-  const pauseBtn = el('button', { class: 'icon-btn primary', 'aria-label': 'Pause (Space)', title: 'Pause / play  ·  Space' });
+  const pauseBtn = el('button', { class: 'icon-btn primary', 'aria-label': 'Pause (Space)', title: 'Pause / play · Space' });
 
   const speedSeg = el('div', { class: 'seg seg-speed', role: 'group', 'aria-label': 'Simulation speed' });
   const speedBtns = SPEEDS.map((s, i) => {
-    const b = el('button', { class: 'seg-btn mono', title: `${s}× speed  ·  ${i + 1}`, 'aria-label': `${s}× speed`, 'aria-pressed': 'false' }, `${s}×`);
+    const b = el('button', { class: 'seg-btn mono', title: `${s}× speed · ${i + 1}`, 'aria-label': `${s}× speed`, 'aria-pressed': 'false' }, `${s}×`);
     b.addEventListener('click', () => call('onSpeed', s));
     speedSeg.append(b);
     return b;
@@ -93,8 +93,8 @@ export function createUI(opts = {}) {
 
   const toolSeg = el('div', { class: 'seg seg-tool', role: 'group', 'aria-label': 'Tool' });
   const toolBtns = {
-    inspect: el('button', { class: 'seg-btn', title: 'Inspect tool  ·  I', 'aria-label': 'Inspect tool (I)', 'aria-pressed': 'false', html: icon('inspect') + '<span class="seg-label">Inspect</span>' }),
-    feed: el('button', { class: 'seg-btn', title: 'Feed tool  ·  F', 'aria-label': 'Feed tool (F)', 'aria-pressed': 'false', html: icon('feed') + '<span class="seg-label">Feed</span>' }),
+    inspect: el('button', { class: 'seg-btn', title: 'Inspect tool · I', 'aria-label': 'Inspect tool (I)', 'aria-pressed': 'false', html: icon('inspect') + '<span class="seg-label">Inspect</span>' }),
+    feed: el('button', { class: 'seg-btn', title: 'Feed tool · F', 'aria-label': 'Feed tool (F)', 'aria-pressed': 'false', html: icon('feed') + '<span class="seg-label">Feed</span>' }),
   };
   for (const [t, b] of Object.entries(toolBtns)) { b.addEventListener('click', () => call('onToolChange', t)); toolSeg.append(b); }
 
@@ -112,7 +112,7 @@ export function createUI(opts = {}) {
   const panelBtns = {};
   const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
   for (const [name, title, short, key, ico] of PANEL_BTNS) {
-    const b = el('button', { class: `icon-btn panel-btn panel-btn-${name}`, 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
+    const b = el('button', { class: `icon-btn panel-btn panel-btn-${name}`, 'aria-label': `${title} (${key})`, title: `${title} · ${key}`, 'aria-pressed': 'false',
       html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Log' : name === 'challenges' ? 'Goal' : name === 'guide' ? 'Taxa' : name === 'timeline' ? 'Time' : name === 'cinema' ? 'Film' : short}</span>` });
     b.addEventListener('click', () => {
       if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
@@ -122,7 +122,7 @@ export function createUI(opts = {}) {
     panelGroup.append(b);
   }
 
-  const audioBtn = el('button', { class: 'icon-btn', 'aria-label': 'Toggle sound (M)', title: 'Sound  ·  M' });
+  const audioBtn = el('button', { class: 'icon-btn', 'aria-label': 'Toggle sound (M)', title: 'Sound · M' });
 
   // reset popover
   const seedInput = el('input', { class: 'input mono', type: 'text', inputmode: 'numeric', spellcheck: 'false', autocomplete: 'off', 'aria-label': 'Seed', maxlength: 24 });
@@ -141,14 +141,14 @@ export function createUI(opts = {}) {
     el('button', { class: 'btn btn-block', onclick: () => { openPop(null, false); call('onTogglePanel', 'photo'); } }, iconEl('camera'), 'Photo mode'),
     el('button', { class: 'btn btn-block lens-open', onclick: () => { openPop(null, false); call('onTogglePanel', 'lens'); } }, iconEl('lens'), 'Lenses'),
     opts.onReplayTour ? el('button', { class: 'btn btn-block tour-replay', onclick: () => { openPop(null, false); call('onReplayTour'); } }, 'Replay tour') : null);
-  const saveBtn = opts.onSave ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Save dive (Ctrl+S)', title: 'Save dive  ·  Ctrl/⌘ S', html: icon('save'), onclick: () => call('onSave') }) : null;
-  const loadBtn = opts.onLoad ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Load dive (Ctrl+O)', title: 'Load dive  ·  Ctrl/⌘ O', html: icon('load'), onclick: () => call('onLoad') }) : null;
+  const saveBtn = opts.onSave ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Save dive (Ctrl+S)', title: 'Save dive · Ctrl/⌘ S', html: icon('save'), onclick: () => call('onSave') }) : null;
+  const loadBtn = opts.onLoad ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Load dive (Ctrl+O)', title: 'Load dive · Ctrl/⌘ O', html: icon('load'), onclick: () => call('onLoad') }) : null;
   const resetBtn = el('button', { class: 'icon-btn', 'aria-label': 'Reset world', title: 'Reset / save / load…', html: icon('reset') });
   const resetWrap = el('div', { class: 'pop-anchor' }, resetBtn, resetPop);
 
   // help popover
   const keys = [
-    ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× → 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
+    ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× to 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
     ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['L', 'Genome Lab'], ['A', 'Challenges'], ['Y', 'Timeline (rewind)'],
     ['V', 'Lenses (⇧V cycles)'], ['C', 'Cinema mode'], ['K', 'Photo mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
@@ -156,9 +156,9 @@ export function createUI(opts = {}) {
     el('div', { class: 'pop-title' }, 'Shortcuts'),
     el('dl', { class: 'keys' }, keys.flatMap(([k, d]) => [el('dt', {}, ...k.split(' ').map((p) => p === '–' ? ' – ' : el('kbd', {}, p))), el('dd', {}, d)])),
     el('div', { class: 'pop-sep' }),
-    el('p', { class: 'pop-text' }, 'Drag to pan · scroll or pinch to zoom · click a creature to inspect it.'),
+    el('p', { class: 'pop-text' }, 'Drag to pan, scroll or pinch to zoom, click a creature to inspect it.'),
     opts.onReplayTour ? el('button', { class: 'btn btn-block', onclick: () => { openPop(null, false); call('onReplayTour'); } }, 'Replay tour') : null);
-  const helpBtn = el('button', { class: 'icon-btn help-btn', 'aria-label': 'Keyboard shortcuts (?)', title: 'Shortcuts  ·  ?' }, '?');
+  const helpBtn = el('button', { class: 'icon-btn help-btn', 'aria-label': 'Keyboard shortcuts (?)', title: 'Shortcuts · ?' }, '?');
   const helpWrap = el('div', { class: 'pop-anchor' }, helpBtn, helpPop);
 
   const topbar = el('header', { class: 'topbar glass' },
@@ -293,7 +293,7 @@ export function createUI(opts = {}) {
   document.body.append(toastNode);
   let toastTimer = 0;
   function toast(msg, ms = 2600) {
-    toastNode.replaceChildren(iconEl('feed'), el('span', { text: msg }));
+    toastNode.replaceChildren(el('span', { text: msg }));
     toastNode.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastNode.classList.remove('show'), ms);
@@ -307,16 +307,14 @@ export function createUI(opts = {}) {
   if (!started) {
     resumeBtn = el('button', { class: 'btn btn-ghost btn-resume hidden' }, iconEl('load'), el('span', { class: 'resume-text' }, 'Resume previous dive'));
     resumeBtn.addEventListener('click', () => start(true));
-    const dive = el('button', { class: 'btn btn-primary btn-dive' }, el('span', {}, 'Dive in'), el('span', { class: 'dive-arrow', html: '&darr;' }));
+    const dive = el('button', { class: 'btn btn-primary btn-dive' }, el('span', {}, 'Dive in'));
     overlay = el('div', { class: 'start', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lumen-start-title' },
       el('div', { class: 'start-card' },
-        el('div', { class: 'start-orb', 'aria-hidden': 'true' }),
-        el('p', { class: 'eyebrow mono' }, 'an abyssal evolution sandbox'),
         el('h1', { id: 'lumen-start-title' }, 'Lumen Deep'),
-        el('p', { class: 'tagline' }, 'Four thousand metres down, glowing creatures graze, hunt and divide. Every birth copies a genome with tiny mistakes — watch new species bloom and fade in the dark.'),
+        el('p', { class: 'tagline' }, 'Four thousand metres down, glowing creatures graze, hunt and divide. Every birth copies a genome with small mistakes, and over time new species form and others die out. You watch, feed and keep the log.'),
         el('div', { class: 'start-actions' }, dive, resumeBtn),
         typeof opts.onScenario === 'function' ? scenarioPicker() : null,
-        el('p', { class: 'start-hint mono' }, 'sound on · drag to pan · pinch or scroll to zoom')));
+        el('p', { class: 'start-hint' }, 'Drag to pan, scroll or pinch to zoom. Sound is on.')));
     root.append(overlay);
     dive.addEventListener('click', start);
     // loose focus trap: Tab cycles between the overlay's buttons
@@ -337,7 +335,7 @@ export function createUI(opts = {}) {
       const current = opts.scenario === sc.id;
       const b = el('button', {
         class: 'scn-card' + (current ? ' is-current' : ''), type: 'button', style: `--scn-hue:${sc.hue}`,
-        'data-scenario': sc.id, title: `${sc.title} · seed ${sc.seed}`,
+        'data-scenario': sc.id, title: `${sc.title}, seed ${sc.seed}`,
         'aria-label': `${sc.title}: ${sc.blurb}${current ? ' (loaded)' : ''}`,
         html: `<svg class="scn-ico" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${sc.icon}</svg>`
           + '<span class="scn-text"><span class="scn-title"></span><span class="scn-blurb"></span></span>',
@@ -358,7 +356,7 @@ export function createUI(opts = {}) {
       cards[(i + d + cards.length) % cards.length].focus();
     });
     return el('section', { class: 'scn', 'aria-labelledby': 'lumen-scn-title' },
-      el('p', { class: 'scn-head mono', id: 'lumen-scn-title' }, 'or begin in a curated sea'),
+      el('h2', { class: 'scn-head', id: 'lumen-scn-title' }, 'Or start from a prepared sea'),
       list);
   }
   function start(resume = false, scenarioId = null) {
@@ -451,7 +449,7 @@ export function createUI(opts = {}) {
     setAttr(audioBtn, 'aria-pressed', String(!!s.audioOn));
     setClass(document.body, 'tool-feed', s.tool === 'feed');
     setClass(feedPill, 'show', s.tool === 'feed');
-    if (prevTool !== null && prevTool !== s.tool && s.tool === 'feed') toast('Click to drop plankton');
+    if (prevTool !== null && prevTool !== s.tool && s.tool === 'feed') toast('Feed tool: click the water to drop plankton');
     prevTool = s.tool;
     inspector.setFollowing(s.following ?? null);
   }
@@ -514,10 +512,10 @@ export function createUI(opts = {}) {
       if (!resumeBtn) return;
       setClass(resumeBtn, 'hidden', !info);
       if (info) {
-        const bits = ['Resume dive'];
-        if (info.seed != null) bits.push(`seed ${info.seed}`);
-        if (info.tick != null) bits.push(`T+${fmtTime(info.tick * TICK_DT)}`);
-        resumeBtn.querySelector('.resume-text').textContent = bits.join(' · ');
+        let txt = 'Resume previous dive';
+        if (info.tick != null) txt += ` at T+${fmtTime(info.tick * TICK_DT)}`;
+        if (info.seed != null) txt += ` (seed ${info.seed})`;
+        resumeBtn.querySelector('.resume-text').textContent = txt;
         resumeBtn.title = info.savedAt ? `Saved ${new Date(info.savedAt).toLocaleString()}` : '';
       }
     },
@@ -532,7 +530,7 @@ export function createUI(opts = {}) {
       lastInspectedId = null;
       primeMilestones();
       feed.clear();
-      if (w && started) feed.push({ kind: 'info', hue: 190, parts: ['A new ocean stirs · seed ', String(w.seed)] });
+      if (w && started) feed.push({ kind: 'info', hue: 190, parts: ['New ocean charted, seed ', String(w.seed)] });
       for (const k in last) last[k] = 0;
     },
 
@@ -583,7 +581,7 @@ export function createUI(opts = {}) {
               : ev.immigrant
               ? [{ em: name }, ' drifted in from the abyss']
               : parentName ? [{ em: name }, ' diverged from ', { em: parentName }] : [{ em: name }, ' emerged'];
-            if (sp && sp.diet >= 0.6) parts.push(' — a predator');
+            if (sp && sp.diet >= 0.6) parts.push(', a predator');
             feed.push({ kind: 'speciation', hue: ev.hue ?? (sp ? sp.hue : 190), parts });
             break;
           }
@@ -597,7 +595,7 @@ export function createUI(opts = {}) {
           }
           case 'power': {
             const label = ev.label || ev.name || 'A strange force';
-            const n = ev.count ? ` · ${ev.count}` : '';
+            const n = ev.count ? ` (${ev.count})` : '';
             feed.push({ kind: 'power', hue: ev.hue ?? 0, parts: [String(label), ' unleashed', n] });
             break;
           }
@@ -647,10 +645,10 @@ export function createUI(opts = {}) {
 }
 
 const SEASON_TAILS = {
-  Bloom: ' — plankton thickens',
-  Waning: ' — the plankton thins',
-  Scarcity: ' — lean times in the deep',
-  Return: ' — the plankton returns',
+  Bloom: '. Plankton is thickening',
+  Waning: '. Plankton is thinning',
+  Scarcity: '. Food will be scarce',
+  Return: '. Plankton is returning',
 };
 
 const PLAY = icon('play');

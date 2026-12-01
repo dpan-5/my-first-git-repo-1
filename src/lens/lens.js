@@ -6,7 +6,7 @@
 //   lenses.show(); lenses.hide(); lenses.toggle(); lenses.visible;
 //   lenses.cycle(dir = 1);  // next / previous lens (shows the picker); lenses.set(name|null); lenses.lens
 //
-// Layout (style.css header conventions): a floating glass pill docked bottom-centre between the left
+// Layout (style.css header conventions): a floating solid strip docked bottom-centre between the left
 // Environment panel and the 320px right column; it lifts the event feed above itself via
 // body.ld-lens-open (and stacks above the Timeline when that is open). On phones it is a
 // horizontally scrollable chip row just above the collapsed bottom sheet, and steps away while a
@@ -31,43 +31,39 @@ export const LENSES = [
 ];
 
 const CSS = `
-body{--ld-lens-h:44px}
+body{--ld-lens-h:40px}
 .ld-lens{position:fixed;z-index:10;left:var(--ld-gap,12px);right:calc(var(--ld-gap,12px) * 2 + 320px);
   bottom:calc(var(--ld-gap,12px) + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none;
-  transition:left .35s cubic-bezier(.2,.7,.2,1),right .35s cubic-bezier(.2,.7,.2,1),bottom .35s cubic-bezier(.2,.7,.2,1)}
-.ld-lens-pill{pointer-events:auto;max-width:100%;display:flex;flex-direction:column;gap:5px;padding:5px;color:var(--ink,#def1fb);
-  font:12px/1.2 var(--font,'Space Grotesk',system-ui,sans-serif);
-  background:var(--ld-panel-bg,linear-gradient(180deg,rgba(14,32,58,.80),rgba(5,13,30,.86)));
-  border:var(--ld-panel-border,1px solid rgba(130,222,255,.13));border-radius:22px;
-  box-shadow:var(--ld-panel-shadow,0 18px 50px -18px rgba(0,0,0,.75));
-  backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));-webkit-backdrop-filter:var(--ld-panel-blur,blur(18px) saturate(150%));
-  opacity:0;visibility:hidden;transform:translateY(12px) scale(.98);
-  transition:opacity .25s ease,transform .3s cubic-bezier(.2,.7,.2,1),visibility 0s .3s}
-.ld-lens.ld-lens-open .ld-lens-pill{opacity:1;visibility:visible;transform:none;transition:opacity .25s ease,transform .3s cubic-bezier(.2,.7,.2,1)}
-.ld-lens-legend{display:flex;align-items:center;gap:9px;min-height:22px;padding:2px 10px 0 12px;font-size:11px;color:var(--ink-2,#9db8cb);white-space:nowrap}
+  transition:left .16s cubic-bezier(.2,.7,.2,1),right .16s cubic-bezier(.2,.7,.2,1),bottom .16s cubic-bezier(.2,.7,.2,1)}
+.ld-lens-pill{pointer-events:auto;max-width:100%;display:flex;flex-direction:column;gap:4px;padding:4px;color:var(--ink,#CDD5D8);
+  font:12.5px/1.2 var(--font-ui,"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif);
+  background:var(--hull,#0D151D);border:1px solid var(--rule,#1F2C37);border-radius:var(--r-2,6px);
+  opacity:0;visibility:hidden;transform:translateY(8px);
+  transition:opacity .16s cubic-bezier(.2,.7,.2,1),transform .16s cubic-bezier(.2,.7,.2,1),visibility 0s .16s}
+.ld-lens.ld-lens-open .ld-lens-pill{opacity:1;visibility:visible;transform:none;transition:opacity .16s cubic-bezier(.2,.7,.2,1),transform .16s cubic-bezier(.2,.7,.2,1)}
+.ld-lens-legend{display:flex;align-items:center;gap:8px;min-height:22px;padding:4px 8px 2px;font-size:12.5px;color:var(--ink-2,#84929A);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ld-lens-legend[hidden]{display:none}
-.ld-lens-name{flex:none;font:600 10.5px/1 var(--font,'Space Grotesk',system-ui,sans-serif);letter-spacing:.16em;text-transform:uppercase;color:var(--ink-2,#9db8cb)}
-.ld-lens-lo,.ld-lens-hi{flex:none;font:10.5px/1 var(--mono,"JetBrains Mono",ui-monospace,monospace);color:var(--ink-2,#9db8cb)}
-.ld-lens-lo b,.ld-lens-hi b{font-weight:500;color:var(--ink,#def1fb)}
-.ld-lens-bar{flex:1;min-width:90px;max-width:260px;height:8px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 0 12px -2px rgba(102,232,255,.25)}
-.ld-lens-note{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2,#9db8cb)}
-.ld-lens-note em{font-style:italic;color:hsl(var(--h,190),80%,74%)}
-.ld-lens-sw{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 8px;vertical-align:-1px;background:hsl(var(--h,190),85%,55%);box-shadow:0 0 8px hsl(var(--h,190),90%,55%)}
+.ld-lens-name{flex:none;font-weight:600;color:var(--ink,#CDD5D8);margin-right:4px}
+.ld-lens-lo,.ld-lens-hi{flex:none;font-size:12.5px;color:var(--ink-2,#84929A)}
+.ld-lens-lo b,.ld-lens-hi b{font-weight:400;color:var(--ink-2,#84929A)}
+.ld-lens-bar{flex:1;min-width:90px;max-width:260px;height:4px;border-radius:1px}
+.ld-lens-note{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2,#84929A)}
+.ld-lens-note em{font:italic 400 14px/1 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8)}
+.ld-lens-sw{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 10px;vertical-align:0;background:hsl(var(--h,190),70%,58%)}
 .ld-lens-sw:first-child{margin-left:0}
-.ld-lens-row{display:flex;align-items:center;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.ld-lens-row{display:flex;align-items:center;gap:0;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
 .ld-lens-row::-webkit-scrollbar{display:none}
-.ld-lens-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border:1px solid transparent;border-radius:15px;
-  background:transparent;color:var(--ink-3,#64819a);font:500 12px/1 var(--font,'Space Grotesk',system-ui,sans-serif);cursor:pointer;white-space:nowrap;
-  transition:background .15s,color .15s,border-color .15s}
-.ld-lens-chip svg{flex:none;opacity:.9}
-.ld-lens-chip:hover{color:var(--ink,#def1fb);background:rgba(130,222,255,.07)}
-.ld-lens-chip[aria-pressed="true"]{color:var(--ink,#def1fb);background:rgba(102,232,255,.13);border-color:rgba(102,232,255,.38);box-shadow:0 0 14px -4px rgba(102,232,255,.55)}
-.ld-lens-chip[aria-pressed="true"] svg{color:var(--accent,#66e8ff)}
-.ld-lens-chip:focus-visible,.ld-lens-x:focus-visible{outline:2px solid rgba(102,232,255,.7);outline-offset:1px}
-.ld-lens-sep{flex:none;width:1px;height:18px;margin:0 4px;background:var(--line,rgba(130,222,255,.13))}
-.ld-lens-x{flex:none;width:30px;height:30px;margin-left:2px;border-radius:15px;border:0;background:transparent;color:var(--ink-3,#64819a);
-  font:17px/1 system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.ld-lens-x:hover{color:var(--ink,#def1fb);background:rgba(130,222,255,.08)}
+.ld-lens-chip{flex:none;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-radius:var(--r-1,2px);
+  background:transparent;color:var(--ink-2,#84929A);font:500 14px/1 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);cursor:pointer;white-space:nowrap;
+  box-shadow:inset 0 -2px 0 transparent;transition:background .12s,color .12s,box-shadow .12s}
+.ld-lens-chip svg{display:none}
+.ld-lens-chip:hover{color:var(--ink,#CDD5D8);background:var(--hull-2,#131E28)}
+.ld-lens-chip[aria-pressed="true"]{color:var(--ink,#CDD5D8);background:var(--hull-2,#131E28);box-shadow:inset 0 -2px 0 var(--accent,#E3A857)}
+.ld-lens-chip:focus-visible,.ld-lens-x:focus-visible{outline:2px solid var(--accent,#E3A857);outline-offset:-2px}
+.ld-lens-sep{flex:none;width:1px;height:16px;margin:0 4px;background:var(--rule,#1F2C37)}
+.ld-lens-x{flex:none;width:28px;height:28px;margin-left:4px;border-radius:var(--r-1,2px);border:0;background:transparent;color:var(--ink-2,#84929A);
+  font:18px/1 var(--font-ui,system-ui,sans-serif);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.ld-lens-x:hover{color:var(--ink,#CDD5D8);background:var(--hull-2,#131E28)}
 
 /* make room: the feed rises above the picker; picker rises above the Timeline */
 body.ld-lens-open .hud>.feed{bottom:calc(var(--ld-gap,12px) * 2 + var(--ld-lens-h) + env(safe-area-inset-bottom,0px) + 4px)}
@@ -78,17 +74,16 @@ body.ld-chron-open .ld-lens{right:calc(var(--ld-gap,12px) * 3 + 680px)}
 body.ld-cinema-on .ld-lens{opacity:0;pointer-events:none}
 body.ld-cinema-on .ld-lens *{pointer-events:none!important}
 @media (max-width:1279px){body.ld-chron-open .ld-lens{right:calc(var(--ld-gap,12px) * 2 + 360px)}}
-@media (max-width:1180px){.ld-lens-chip:not([aria-pressed="true"]) .ld-lens-lbl{display:none}.ld-lens-chip:not([aria-pressed="true"]){padding:0 8px}}
+@media (max-width:1180px){.ld-lens-chip{padding:0 7px;font-size:13px}}
 @media (max-width:960px){.ld-lens{right:calc(var(--ld-gap,12px) * 2 + 290px)}}
 @media (max-width:1023px){body.ld-ctl-open .ld-lens{opacity:0;pointer-events:none}body.ld-ctl-open .ld-lens *{pointer-events:none!important}}
 @media (max-width:699px){
   .ld-lens,body.ld-ctl-open .ld-lens,body.ld-chron-open .ld-lens,body.ld-tl-open .ld-lens{left:var(--ld-gap,12px);right:var(--ld-gap,12px);
     bottom:calc(var(--ld-gap,12px) + 80px + env(safe-area-inset-bottom,0px));justify-content:stretch}
-  .ld-lens-pill{width:100%;border-radius:18px;padding:4px}
-  .ld-lens-chip,.ld-lens-chip:not([aria-pressed="true"]){height:34px;padding:0 11px 0 9px}
-  .ld-lens-chip:not([aria-pressed="true"]) .ld-lens-lbl{display:inline}
-  .ld-lens-x{width:34px;height:34px}
-  .ld-lens-legend{padding:2px 8px 0 10px}
+  .ld-lens-pill{width:100%;padding:4px}
+  .ld-lens-chip{height:36px;padding:0 10px;font-size:14px}
+  .ld-lens-x{width:36px;height:36px}
+  .ld-lens-legend{padding:4px 6px 2px}
   .ld-lens-name{display:none}
   .ld-lens-bar{max-width:none}
   body.ld-lens-open .hud>.feed,body.ld-tl-open.ld-lens-open .hud>.feed{bottom:calc(var(--ld-gap,12px) * 2 + 80px + var(--ld-lens-h) + env(safe-area-inset-bottom,0px))}
@@ -168,7 +163,7 @@ export function createLensPicker(container, { renderer, getWorld } = {}) {
     if (info.kind === 'kin') {
       const sp = info.species != null ? world?.species?.get?.(info.species) : null;
       html = sp
-        ? `<span class="ld-lens-name">Kin</span><span class="ld-lens-note" style="--h:${Math.round(sp.hue ?? 190)}"><span class="ld-lens-sw"></span><em>${esc(sp.name || 'Unnamed')}</em> · ${sp.count ?? 0} alive · others dimmed</span>`
+        ? `<span class="ld-lens-name">Kin</span><span class="ld-lens-note" style="--h:${Math.round(sp.hue ?? 190)}"><span class="ld-lens-sw"></span><em>${esc(sp.name || 'Unnamed')}</em>, ${sp.count ?? 0} alive; others dimmed</span>`
         : `<span class="ld-lens-name">Kin</span><span class="ld-lens-note">Select a creature to trace its kin</span>`;
     } else if (name === 'territory') {
       const top = [];

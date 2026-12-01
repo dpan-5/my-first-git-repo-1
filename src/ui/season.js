@@ -5,10 +5,10 @@
 import { el, setText, setClass, setAttr } from './dom.js';
 
 export const SEASON_COLORS = {
-  Bloom: '#7cf0a2',     // green
-  Waning: '#45d9c4',    // teal
-  Scarcity: '#4f7dff',  // deep blue
-  Return: '#7fe9ff',    // aqua
+  Bloom: '#9DB59A',     // green
+  Waning: '#8FA6A0',    // teal
+  Scarcity: '#7C8796',  // deep blue
+  Return: '#A9B6BB',    // aqua
 };
 const ORDER = ['Bloom', 'Waning', 'Scarcity', 'Return'];
 const NS = 'http://www.w3.org/2000/svg';
@@ -49,7 +49,7 @@ export function createSeasonDial({ onTap } = {}) {
     el('span', { class: 'stat-line' }, svg, name));
 
   // touch has no tooltips: a tap reports the season and plankton level
-  node.addEventListener('click', () => { if (onTap && node.title) onTap(`${name.textContent} · ${node.title}`); });
+  node.addEventListener('click', () => { if (onTap && node.title) onTap(`${name.textContent}: ${node.title}`); });
 
   let lastKey = '';
   function update(world) {
@@ -60,7 +60,7 @@ export function createSeasonDial({ onTap } = {}) {
     const phase = ((s.phase % 1) + 1) % 1;
     const idx = Number.isInteger(s.index) ? s.index : Math.min(3, (phase * 4) | 0);
     const season = s.name || ORDER[idx];
-    const color = SEASON_COLORS[season] || '#66e8ff';
+    const color = SEASON_COLORS[season] || '#84929A';
     const key = `${season}|${phase.toFixed(3)}|${(s.plankton ?? 1).toFixed(2)}`;
     if (key === lastKey) return;
     lastKey = key;
@@ -76,7 +76,7 @@ export function createSeasonDial({ onTap } = {}) {
     setText(shortName, season);
     const tipText = `Plankton ×${(s.plankton ?? 1).toFixed(1)}`;
     if (node.title !== tipText) node.title = tipText;
-    setAttr(node, 'aria-label', `Season: ${season} · ${tipText}`);
+    setAttr(node, 'aria-label', `Season: ${season}, ${tipText}`);
   }
 
   return { node, update };

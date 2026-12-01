@@ -55,13 +55,13 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
       el('div', { class: 'bar bar-diet' }, dietMarker)),
     el('div', { class: 'insp-grid' },
       el('div', { class: 'kv-list' }, sSpeed, sSense, sRadius, sAge, sKills, sKids),
-      el('div', { class: 'radar-wrap' }, radar, el('div', { class: 'radar-cap' }, 'vs. population'))),
+      el('div', { class: 'radar-wrap' }, radar, el('div', { class: 'radar-cap' }, 'population mean'))),
     followBtn,
   );
   const empty = el('div', { class: 'empty' },
     iconEl('inspect'),
-    el('p', {}, 'Tap a creature to inspect it.'),
-    el('p', { class: 'dim' }, 'Its genome, diet and lineage appear here.'));
+    el('p', {}, 'No creature selected. Click one in the water to inspect it.'),
+    el('p', { class: 'dim' }, 'Its diet, traits and lineage will show here.'));
 
   let current = null;      // last creature object shown (kept after death)
   let deadId = null;
@@ -108,9 +108,9 @@ export function createInspector({ onFollow, onClose, onSelectSpecies }) {
 
     setStyle(swatch, '--h', String(hue));
     setText(spName, sp ? sp.name : `Species ${c.speciesId}`);
-    setText(idLine, `#${c.id} · gen ${c.generation}`);
+    setText(idLine, `No. ${c.id}, generation ${c.generation}`);
     setClass(body, 'is-dead', dead);
-    setText(status, dead ? `† Deceased${deathCause ? ` — ${deathCause}` : ''}` : '');
+    setText(status, dead ? `Died${deathCause ? `: ${deathCause}` : ''}` : '');
     setClass(status, 'show', dead);
 
     renderHabitat(world, c, dead);

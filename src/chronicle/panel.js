@@ -24,7 +24,7 @@ const CSS = `
 .ld-chron-head{position:relative;display:flex;align-items:center;gap:10px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule,#1F2C37)}
 .ld-chron-dot0{display:none}
 .ld-chron-titles{flex:1;min-width:0;display:flex;align-items:baseline;gap:10px}
-.ld-chron-title{margin:0;flex:none;font:600 17px/1.2 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);color:var(--ink,#CDD5D8)}
+.ld-chron-title{margin:0;flex:none;font:600 15px/1.2 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);color:var(--ink,#CDD5D8)}
 .ld-chron-sub{min-width:0;font-size:12.5px;line-height:1.3;font-variant-numeric:tabular-nums;color:var(--ink-2,#84929A);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ld-chron-close{flex:none;width:var(--ld-close,32px);height:var(--ld-close,32px);border-radius:var(--r-1,2px);border:0;background:transparent;color:var(--ink-2,#84929A);
   font:20px/1 var(--font-ui,system-ui,sans-serif);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;transition:background .12s,color .12s}
@@ -38,7 +38,7 @@ const CSS = `
 .ld-chron-date{font:12.5px/1.2 var(--font-ui,"IBM Plex Sans Condensed",system-ui,sans-serif);font-variant-numeric:tabular-nums;color:var(--ink-2,#84929A)}
 .ld-chron-etitle{margin:4px 0 0;font:italic 400 18px/1.25 var(--font-serif,"Spectral",Georgia,serif);color:var(--ink,#CDD5D8)}
 .ld-chron-text{margin:4px 0 0;color:var(--ink,#CDD5D8)}
-.ld-chron-text i[data-species]{font-style:italic;color:var(--ink,#CDD5D8);cursor:pointer;text-decoration:underline;text-decoration-color:var(--ink-3,#4E5C65);text-underline-offset:3px;transition:color .12s,text-decoration-color .12s}
+.ld-chron-text i[data-species]{font-style:italic;color:var(--ink,#CDD5D8);cursor:pointer;text-decoration:underline;text-decoration-color:var(--rule-2,#2A3A47);text-decoration-thickness:1px;text-underline-offset:3px;transition:color .12s,text-decoration-color .12s}
 .ld-chron-text i[data-species]:hover{color:var(--accent,#E3A857);text-decoration-color:var(--accent,#E3A857)}
 .ld-chron-text i[data-species]:focus-visible{outline:2px solid var(--accent,#E3A857);outline-offset:1px}
 .ld-chron-k-extinction .ld-chron-text,.ld-chron-k-mass-extinction .ld-chron-text,.ld-chron-k-fleeting .ld-chron-text{color:var(--ink-2,#84929A)}

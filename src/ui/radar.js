@@ -23,13 +23,13 @@ export function drawRadar(canvas, { values, ref, labels, hue, dim = false }) {
     ctx.beginPath();
     for (let i = 0; i < n; i++) { const [x, y] = pt(i, ring); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
     ctx.closePath();
-    ctx.strokeStyle = `rgba(140, 215, 255, ${ring === 1 ? 0.18 : 0.08})`;
+    ctx.strokeStyle = (ring === 1 ? '#2A3A47' : '#1F2C37');
     ctx.stroke();
   }
   for (let i = 0; i < n; i++) {
     const [x, y] = pt(i, 1);
     ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y);
-    ctx.strokeStyle = 'rgba(140, 215, 255, 0.07)'; ctx.stroke();
+    ctx.strokeStyle = '#1F2C37'; ctx.stroke();
   }
 
   const poly = (vals) => {
@@ -45,7 +45,7 @@ export function drawRadar(canvas, { values, ref, labels, hue, dim = false }) {
   if (ref) {
     poly(ref);
     ctx.setLineDash([2, 2]);
-    ctx.strokeStyle = 'rgba(200, 225, 240, 0.35)';
+    ctx.strokeStyle = 'rgba(205, 213, 216, 0.35)';
     ctx.stroke();
     ctx.setLineDash([]);
   }
@@ -63,8 +63,8 @@ export function drawRadar(canvas, { values, ref, labels, hue, dim = false }) {
     ctx.fillStyle = `hsl(${hue}, ${sat}%, 75%)`; ctx.fill();
   }
 
-  ctx.font = '9px "JetBrains Mono", ui-monospace, monospace';
-  ctx.fillStyle = 'rgba(165, 200, 222, 0.75)';
+  ctx.font = '11px "IBM Plex Sans Condensed", system-ui, sans-serif';
+  ctx.fillStyle = '#84929A';
   ctx.textBaseline = 'middle';
   for (let i = 0; i < n; i++) {
     const a = ang(i);

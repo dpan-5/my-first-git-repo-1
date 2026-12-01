@@ -42,7 +42,7 @@ const CSS = `
 .ld-ctl[hidden]{display:flex!important;opacity:0;transform:translateX(-8px);pointer-events:none;visibility:hidden;transition:opacity .16s,transform .16s,visibility 0s .16s}
 .ld-ctl-head{display:flex;align-items:center;gap:4px;min-height:var(--ld-head-h,48px);padding:8px 8px 8px 16px;border-bottom:1px solid var(--rule,#1F2C37);cursor:pointer}
 .ld-ctl-dot{display:none}
-.ld-ctl-title{flex:1;font-weight:600;font-size:17px;line-height:1.2;color:var(--ink,#CDD5D8)}
+.ld-ctl-title{flex:1;font-weight:600;font-size:15px;line-height:1.2;color:var(--ink,#CDD5D8)}
 .ld-ctl-iconbtn{appearance:none;flex:none;border:0;background:transparent;color:var(--ink-2,#84929A);width:var(--ld-close,32px);height:var(--ld-close,32px);padding:0;border-radius:var(--r-1,2px);display:grid;place-items:center;cursor:pointer;transition:color .12s,background .12s,transform .16s}
 .ld-ctl-iconbtn svg{width:16px;height:16px}
 .ld-ctl-iconbtn:hover{color:var(--ink,#CDD5D8);background:var(--hull-2,#131E28)}

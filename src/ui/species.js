@@ -10,7 +10,7 @@ export function createSpeciesList({ onSelect }) {
   const empty = el('div', { class: 'empty small' }, el('p', { class: 'dim' }, 'No species yet.'));
   const body = el('div', { class: 'species-body' },
     el('div', { class: 'species-cols mono' },
-      el('span', {}, 'Species'), el('span', {}, 'Now'), el('span', {}, 'Peak')),
+      el('span', {}, 'Name'), el('span', {}, 'Now'), el('span', {}, 'Peak')),
     list, empty);
   const rows = new Map(); // id -> { li, ... }
   let orderKey = '';

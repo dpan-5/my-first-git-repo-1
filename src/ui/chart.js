@@ -49,7 +49,7 @@ export function computeTraitSeries(history) {
   return { n, ticks, all, P, G, gen, genMax, genPeak, hasAny };
 }
 
-const MONO = '"JetBrains Mono", ui-monospace, monospace';
+const MONO = '"IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif'; // chart ticks: tabular sans, not mono
 const lsGet = (k, d) => { try { const v = localStorage.getItem('lumen.chart.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem('lumen.chart.' + k, JSON.stringify(v)); } catch { /* ignore */ } };
 
@@ -183,11 +183,11 @@ export function createPopulationChart(canvas) {
     ctx.clearRect(0, 0, w, h);
     if (mode === 'traits') { drawTraits(hist, key); return; }
 
-    const padL = 4, padR = 4, padT = 8, padB = 14;
+    const padL = 4, padR = 34, padT = 8, padB = 14;
     const pw = w - padL - padR, ph = h - padT - padB;
 
     // grid
-    ctx.strokeStyle = 'rgba(140, 210, 255, 0.07)';
+    ctx.strokeStyle = '#1F2C37';
     ctx.lineWidth = 1;
     for (let i = 0; i <= 3; i++) {
       const y = Math.round(padT + (ph * i) / 3) + 0.5;
@@ -195,10 +195,10 @@ export function createPopulationChart(canvas) {
     }
 
     if (hist.length < 2) {
-      ctx.fillStyle = 'rgba(160, 200, 225, 0.45)';
-      ctx.font = '11px "JetBrains Mono", ui-monospace, monospace';
+      ctx.fillStyle = '#84929A';
+      ctx.font = `11px ${MONO}`;
       ctx.textAlign = 'center';
-      ctx.fillText('sampling the deep…', w / 2, padT + ph / 2 + 4);
+      ctx.fillText('Sampling the water…', w / 2, padT + ph / 2 + 4);
       return;
     }
 
@@ -256,14 +256,26 @@ export function createPopulationChart(canvas) {
       i ? ctx.lineTo(xAt(i), y) : ctx.moveTo(xAt(i), y);
     }
     ctx.setLineDash([3, 3]);
-    ctx.strokeStyle = 'rgba(190, 245, 225, 0.75)';
+    ctx.strokeStyle = 'rgba(205, 213, 216, 0.7)';
     ctx.lineWidth = 1.2;
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // direct labels at line ends: total population (top of the stack) and food
+    ctx.font = `11px ${MONO}`;
+    ctx.textAlign = 'left';
+    const lastTop = base[n - 1];
+    const yPop = Math.max(padT + 8, yAt(lastTop) + 4);
+    let yFood = padT + ph - ((hist[n - 1].food || 0) / (maxFood * 1.08)) * ph + 4;
+    if (Math.abs(yFood - yPop) < 11) yFood = yPop + (yFood >= yPop ? 11 : -11);
+    ctx.fillStyle = '#CDD5D8';
+    ctx.fillText(String(Math.round(lastTop)), w - padR + 4, yPop);
+    ctx.fillStyle = '#84929A';
+    ctx.fillText('food', w - padR + 4, Math.min(padT + ph + 4, Math.max(padT + 8, yFood)));
+
     // labels
-    ctx.font = '10px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillStyle = 'rgba(170, 205, 228, 0.6)';
+    ctx.font = `11px ${MONO}`;
+    ctx.fillStyle = '#84929A';
     ctx.textAlign = 'left';
     ctx.fillText(String(yMax), padL + 2, padT + 9);
     const spanSec = ((hist[n - 1].tick - hist[0].tick) || 0) / 30;
@@ -282,7 +294,7 @@ export function createPopulationChart(canvas) {
     const S = series;
 
     // grid: 0, ½, 1 of each trait's range
-    ctx.strokeStyle = 'rgba(140, 210, 255, 0.07)';
+    ctx.strokeStyle = '#1F2C37';
     ctx.lineWidth = 1;
     for (let i = 0; i <= 2; i++) {
       const y = Math.round(padT + (ph * i) / 2) + 0.5;
@@ -291,10 +303,10 @@ export function createPopulationChart(canvas) {
 
     if (S.n < 2 || !S.hasAny) {
       geom = null;
-      ctx.fillStyle = 'rgba(160, 200, 225, 0.45)';
+      ctx.fillStyle = '#84929A';
       ctx.font = `11px ${MONO}`;
       ctx.textAlign = 'center';
-      ctx.fillText(S.n < 2 ? 'sampling the deep…' : 'no trait samples yet', padL + pw / 2, padT + ph / 2 + 4);
+      ctx.fillText(S.n < 2 ? 'Sampling the water…' : 'No trait samples yet', padL + pw / 2, padT + ph / 2 + 4);
       return;
     }
 
@@ -318,7 +330,7 @@ export function createPopulationChart(canvas) {
     };
 
     // mean generation: faint, own scale (labelled on the right edge)
-    ctx.strokeStyle = 'rgba(220, 235, 245, 0.22)';
+    ctx.strokeStyle = 'rgba(205, 213, 216, 0.2)';
     ctx.lineWidth = 1;
     line(S.gen, (v) => padT + ph - (v / genTop) * ph);
 
@@ -340,15 +352,15 @@ export function createPopulationChart(canvas) {
     }
 
     // labels: trait axis on the left (range bounds), generation axis on the right
-    ctx.font = `10px ${MONO}`;
-    ctx.fillStyle = 'rgba(170, 205, 228, 0.6)';
+    ctx.font = `11px ${MONO}`;
+    ctx.fillStyle = '#84929A';
     ctx.textAlign = 'left';
     ctx.fillText('max', padL + 2, padT + 9);
     const spanSec = ((S.ticks[n - 1] - S.ticks[0]) || 0) / 30;
     ctx.fillText(spanLabel(spanSec), padL + 2, h - 3);
     ctx.textAlign = 'right';
     ctx.fillText('now', w - padR - 2, h - 3);
-    ctx.fillStyle = 'rgba(220, 235, 245, 0.42)';
+    ctx.fillStyle = '#84929A';
     ctx.fillText(String(genTop), w - 3, padT + 9);
     ctx.fillText('gen', w - 3, padT + ph + 1);
 
@@ -356,7 +368,7 @@ export function createPopulationChart(canvas) {
     if (hoverX == null) { hideTip(); return; }
     const i = Math.max(0, Math.min(n - 1, Math.round(((hoverX - padL) / pw) * (n - 1))));
     const x = Math.round(xAt(i)) + 0.5;
-    ctx.strokeStyle = 'rgba(200, 235, 255, 0.35)';
+    ctx.strokeStyle = 'rgba(205, 213, 216, 0.35)';
     ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + ph); ctx.stroke();
     for (const k of keys) {
@@ -368,7 +380,7 @@ export function createPopulationChart(canvas) {
         ctx.fillStyle = TRAIT_COLORS[k];
         ctx.fill();
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = 'rgba(6, 16, 32, 0.9)';
+        ctx.strokeStyle = '#0D151D';
         ctx.stroke();
       }
     }
