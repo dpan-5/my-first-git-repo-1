@@ -57,6 +57,21 @@ function buildSprites() {
   return { glow, soft, ember, snow };
 }
 
+// ---------------------------------------------------------------- colour string cache
+// Building `hsl(...)` strings per creature per frame is a measurable cost (string building +
+// CSS colour parsing). Hue/lightness are rounded to whole units (imperceptible) and cached.
+// Transparency is applied through globalAlpha instead of hsla() so the cache stays small.
+const colorCache = new Map();
+function hsl(h, s, l) {
+  h = Math.round(h) % 360; if (h < 0) h += 360;
+  l = Math.round(l);
+  const key = (h * 128 + s) * 256 + l;
+  let v = colorCache.get(key);
+  if (v === undefined) { v = `hsl(${h},${s}%,${l}%)`; colorCache.set(key, v); }
+  return v;
+}
+
+const PRED = { L: 0, B: 0, Wd: 0, wig: 0 };        // scratch: no per-creature allocation
 function drawPredatorBody(ctx, c, st, r) {
   const sleek = 1 + (c.diet - 0.5) * 0.8;            // more predatory -> longer
   const L = r * 1.5 * sleek, B = r * 1.35, Wd = r * 0.62 / Math.sqrt(sleek);
@@ -68,44 +83,21 @@ function drawPredatorBody(ctx, c, st, r) {
   ctx.quadraticCurveTo(-B * 0.7, Wd * 0.6, -r * 0.1, Wd);
   ctx.quadraticCurveTo(L * 0.55, Wd * 1.05, L, 0);
   ctx.closePath();
-  return { L, B, Wd, wig };
+  PRED.L = L; PRED.B = B; PRED.Wd = Wd; PRED.wig = wig;
+  return PRED;
 }
 
-// Shared creature drawing. `base()` must (re)apply the transform in which c.x/c.y are expressed.
-// Used by createRenderer (world transform) and drawCreatureFigure (any 2D canvas).
-function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
+// Creature body in its local frame (origin at the creature, +x = heading); the caller has set the
+// transform. `haloA` is the alpha left over from the halo pass (the original single-pass drawing
+// let it leak into the tentacles/oral arms, which is part of the look). `fine` = draw small
+// details (photophores, jaw, lure, eye, oral arms, canals); otherwise a cheaper silhouette.
+function drawBody(ctx, sprites, time, c, st, vit, haloA, fine) {
   const r = c.radius;
-  const energy = clamp(c.energy / (c.maxEnergy || 100), 0, 1);
-  const vit = 0.28 + 0.72 * Math.sqrt(energy);       // dim when starving
   const pulse = c.pulse || 0;
-  const glow = c.glow ?? 0.5;
   const hi = hueIdx(c.hue);
-  st.alpha = vit;
-
-  // halo
-  ctx.globalCompositeOperation = 'lighter';
-  const hs = r * (3.2 + glow * 4.6) * (1 + pulse * 0.7);
-  ctx.globalAlpha = clamp((0.2 + 0.5 * glow) * vit + pulse * 0.45, 0, 1);
-  ctx.drawImage(sprites.glow[hi], c.x - hs, c.y - hs, hs * 2, hs * 2);
-
-  if (lodPx < 2.2) {   // tiny on screen: halo + dot is enough
-    ctx.globalAlpha = 0.9 * vit;
-    const cs = r * 1.1;
-    ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
-    ctx.globalAlpha = 1;
-    return;
-  }
-
   const h = c.hue;
-  const ang = c.angle || 0;
-  const cos = Math.cos(ang), sin = Math.sin(ang);
-  base();
-  ctx.transform(cos, sin, -sin, cos, c.x, c.y);
-
   const lw = Math.max(0.6, r * 0.12);
   ctx.lineWidth = lw;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
   const lightBoost = pulse * 25;
 
   if (c.diet > 0.5) {
@@ -113,11 +105,11 @@ function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
     const { L, B, Wd, wig } = drawPredatorBody(ctx, c, st, r);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 0.8 * vit + 0.2;
-    ctx.fillStyle = `hsl(${h},70%,${10 + lightBoost * 0.5}%)`;
+    ctx.fillStyle = hsl(h, 70, 10 + lightBoost * 0.5);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = vit;
-    ctx.strokeStyle = `hsl(${h},100%,${58 + lightBoost}%)`;
+    ctx.strokeStyle = hsl(h, 100, 58 + lightBoost);
     ctx.stroke();
     // tail fin (forked, wiggling)
     const tx = -B, ty = wig * r * 0.3;
@@ -129,8 +121,9 @@ function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
     ctx.moveTo(tx, ty);
     ctx.lineTo(tx - Math.cos(fa + 0.6) * fl, ty - Math.sin(fa + 0.6) * fl);
     ctx.stroke();
+    if (!fine) return;
     // lateral line of photophores
-    ctx.fillStyle = `hsl(${(h + 30) % 360},100%,75%)`;
+    ctx.fillStyle = hsl(h + 30, 100, 75);
     for (let k = 0; k < 4; k++) {
       const px = L * 0.35 - k * r * 0.42;
       ctx.globalAlpha = vit * (0.5 + 0.5 * Math.sin(time * 4 - k * 0.9 + c.id));
@@ -140,7 +133,7 @@ function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
     // jaw hint: open V at the snout
     const open = 0.18 + pulse * 0.35 + 0.06 * Math.sin(time * 3 + c.id);
     ctx.globalAlpha = vit;
-    ctx.strokeStyle = `hsl(${h},100%,80%)`;
+    ctx.strokeStyle = hsl(h, 100, 80);
     ctx.lineWidth = lw * 0.8;
     ctx.beginPath();
     ctx.moveTo(L * 0.98, 0);
@@ -157,7 +150,8 @@ function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
     if (c.diet > 0.75) {
       // anglerfish lure
       const lx = L * 0.9 + Math.sin(time * 2 + c.id) * r * 0.2, ly = -Wd * 1.9;
-      ctx.strokeStyle = `hsla(${h},80%,60%,0.6)`;
+      ctx.globalAlpha = 0.9 * vit * 0.6;
+      ctx.strokeStyle = hsl(h, 80, 60);
       ctx.lineWidth = lw * 0.5;
       ctx.beginPath();
       ctx.moveTo(L * 0.3, -Wd * 0.85);
@@ -173,54 +167,62 @@ function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
     const bw = r * (1 + 0.12 * contract);          // half-width of bell
     const bl = r * (0.95 - 0.12 * contract);       // bell depth along heading
     const back = -r * 0.25;
-    // tentacles
-    const nT = 4 + Math.round((1 - c.diet) * 3);
+    // tentacles (fewer when drawn small)
+    const nT = fine ? 4 + Math.round((1 - c.diet) * 3) : 3;
     const tl = r * (2.2 + (1 - c.diet) * 1.4);
     ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = `hsla(${h},90%,${62 + lightBoost}%,${0.55 * vit})`;
+    ctx.globalAlpha = haloA * 0.55 * vit;
+    ctx.strokeStyle = hsl(h, 90, 62 + lightBoost);
     ctx.lineWidth = lw * 0.7;
     ctx.beginPath();
+    const tph = time * (1.6 + c.thrust * 2) + c.id * 0.37;
     for (let k = 0; k < nT; k++) {
       const fy = ((k + 0.5) / nT - 0.5) * 2 * bw * 0.8;
-      const ph = time * (1.6 + c.thrust * 2) + k * 0.9 + c.id * 0.37;
+      const ph = tph + k * 0.9;
       const s1 = Math.sin(ph) * r * 0.45, s2 = Math.sin(ph - 1.4) * r * 0.75;
       ctx.moveTo(back, fy);
       ctx.bezierCurveTo(back - tl * 0.35, fy + s1, back - tl * 0.7, fy * 0.7 + s2, back - tl, fy * 0.5 + s2 * 1.2);
     }
     ctx.stroke();
-    // oral arms (short frilly centre)
-    ctx.strokeStyle = `hsla(${(h + 20) % 360},100%,75%,${0.5 * vit})`;
-    ctx.lineWidth = lw * 1.3;
-    ctx.beginPath();
-    const ph0 = time * 2 + c.id;
-    ctx.moveTo(back, 0);
-    ctx.quadraticCurveTo(back - r * 0.6, Math.sin(ph0) * r * 0.3, back - r * 1.1, Math.sin(ph0 - 1) * r * 0.4);
-    ctx.stroke();
+    if (fine) {
+      // oral arms (short frilly centre)
+      ctx.globalAlpha = haloA * 0.5 * vit;
+      ctx.strokeStyle = hsl(h + 20, 100, 75);
+      ctx.lineWidth = lw * 1.3;
+      ctx.beginPath();
+      const ph0 = time * 2 + c.id;
+      ctx.moveTo(back, 0);
+      ctx.quadraticCurveTo(back - r * 0.6, Math.sin(ph0) * r * 0.3, back - r * 1.1, Math.sin(ph0 - 1) * r * 0.4);
+      ctx.stroke();
+    }
     // bell
     ctx.beginPath();
     ctx.moveTo(back, -bw);
     ctx.bezierCurveTo(back + bl * 0.6, -bw * 1.05, back + bl * 1.25, -bw * 0.55, back + bl * 1.25, 0);
     ctx.bezierCurveTo(back + bl * 1.25, bw * 0.55, back + bl * 0.6, bw * 1.05, back, bw);
-    // scalloped rim
-    const sc = 4;
-    for (let k = sc; k > 0; k--) {
-      const y0 = bw - ((sc - k + 1) * 2 * bw) / sc;
-      const ym = y0 + bw / sc;
-      ctx.quadraticCurveTo(back - r * 0.18, ym, back, y0);
+    if (fine) {
+      // scalloped rim
+      const sc = 4;
+      for (let k = sc; k > 0; k--) {
+        const y0 = bw - ((sc - k + 1) * 2 * bw) / sc;
+        const ym = y0 + bw / sc;
+        ctx.quadraticCurveTo(back - r * 0.18, ym, back, y0);
+      }
     }
     ctx.closePath();
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 0.55 * vit + 0.15;
-    ctx.fillStyle = `hsl(${h},70%,${22 + lightBoost * 0.6}%)`;
+    ctx.fillStyle = hsl(h, 70, 22 + lightBoost * 0.6);
     ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = vit;
-    ctx.strokeStyle = `hsl(${h},100%,${62 + lightBoost}%)`;
+    ctx.strokeStyle = hsl(h, 100, 62 + lightBoost);
     ctx.lineWidth = lw;
     ctx.stroke();
+    if (!fine) return;
     // inner radial canals
     ctx.globalAlpha = 0.45 * vit;
-    ctx.strokeStyle = `hsl(${(h + 15) % 360},100%,72%)`;
+    ctx.strokeStyle = hsl(h + 15, 100, 72);
     ctx.lineWidth = lw * 0.6;
     ctx.beginPath();
     for (let k = -1; k <= 1; k++) {
@@ -229,6 +231,44 @@ function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
     }
     ctx.stroke();
   }
+}
+
+const vitality = (c) => 0.28 + 0.72 * Math.sqrt(clamp(c.energy / (c.maxEnergy || 100), 0, 1)); // dim when starving
+const haloAlpha = (c, vit) => clamp((0.2 + 0.5 * (c.glow ?? 0.5)) * vit + (c.pulse || 0) * 0.45, 0, 1);
+const haloSize = (c) => c.radius * (3.2 + (c.glow ?? 0.5) * 4.6) * (1 + (c.pulse || 0) * 0.7);
+
+// Shared single-creature drawing (used by drawCreatureFigure). `base()` must (re)apply the
+// transform in which c.x/c.y are expressed. The main renderer uses batched passes instead
+// (halos -> bodies -> nuclei) with the same building blocks.
+function drawCreatureOn(ctx, sprites, time, base, c, st, lodPx) {
+  const r = c.radius;
+  const vit = 0.28 + 0.72 * Math.sqrt(clamp(c.energy / (c.maxEnergy || 100), 0, 1));
+  const pulse = c.pulse || 0;
+  const hi = hueIdx(c.hue);
+  st.alpha = vit;
+
+  // halo
+  ctx.globalCompositeOperation = 'lighter';
+  const hs = haloSize(c);
+  const hA = haloAlpha(c, vit);
+  ctx.globalAlpha = hA;
+  ctx.drawImage(sprites.glow[hi], c.x - hs, c.y - hs, hs * 2, hs * 2);
+
+  if (lodPx < 2.2) {   // tiny on screen: halo + dot is enough
+    ctx.globalAlpha = 0.9 * vit;
+    const cs = r * 1.1;
+    ctx.drawImage(sprites.glow[hi], c.x - cs, c.y - cs, cs * 2, cs * 2);
+    ctx.globalAlpha = 1;
+    return;
+  }
+
+  const ang = c.angle || 0;
+  const cos = Math.cos(ang), sin = Math.sin(ang);
+  base();
+  ctx.transform(cos, sin, -sin, cos, c.x, c.y);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  drawBody(ctx, sprites, time, c, st, vit, hA, true);
 
   // bright nucleus
   base();
@@ -511,13 +551,14 @@ export function createRenderer(canvas) {
   const bubbles = [];
   const MAX_BUBBLES = 220;
   let seasonTint = 0, seasonTintWorld = null, seasonFlash = 0, seasonFlashHue = 130;
+  let rayGradKey = '', rayGrads = [];
 
   // ---------- sizing ----------
   let vignette = null, vignetteKey = '';
   function resize() {
     const cw = Math.max(1, canvas.clientWidth || window.innerWidth);
     const ch = Math.max(1, canvas.clientHeight || window.innerHeight);
-    const d = Math.min(window.devicePixelRatio || 1, 2.5);
+    const d = Math.min(window.devicePixelRatio || 1, 2);   // DPR capped at 2: 2.5-3x costs ~50-125% more fill for little visible gain
     if (cw === W && ch === H && d === dpr && canvas.width === Math.round(cw * d)) return;
     const firstOrUnmoved = !userMoved;
     W = cw; H = ch; dpr = d;
@@ -756,15 +797,21 @@ export function createRenderer(canvas) {
     const img = sprites.snow;
     const z = camera.zoom;
     const spanX = W + 80, spanY = H + 80;
-    for (const s of snow) {
+    const zs = 0.7 + 0.3 * Math.sqrt(z);
+    // Adaptive quality thins the flakes (they are in random order, so a prefix is a uniform subset).
+    const n = quality >= 2 ? snow.length : Math.round(snow.length * (quality === 1 ? 0.6 : 0.3));
+    const cx = camera.x * z * 0.5, cy = camera.y * z * 0.5;
+    for (let i = 0; i < n; i++) {
+      const s = snow[i];
       s.y += s.fall * dt * s.depth;
       s.sway += dt * 0.4;
-      const ox = camera.x * z * s.depth * 0.5, oy = camera.y * z * s.depth * 0.5;
-      const sx = mod(s.x - ox + Math.sin(s.sway) * 6, spanX) - 40;
-      const sy = mod(s.y - oy, spanY) - 40;
-      const size = s.size * (0.7 + 0.3 * Math.sqrt(z));
+      const sx = mod(s.x - cx * s.depth + Math.sin(s.sway) * 6, spanX) - 40;
+      const sy = mod(s.y - cy * s.depth, spanY) - 40;
+      const size = s.size * zs;
       ctx.globalAlpha = s.a * (0.75 + 0.25 * Math.sin(s.sway * 2.3));
-      ctx.drawImage(img, sx - size, sy - size, size * 2, size * 2);
+      // screen space: snap to whole pixels (cheaper blits, no shimmer from subpixel filtering)
+      const d = Math.max(1, Math.round(size * 2));
+      ctx.drawImage(img, Math.round(sx - size), Math.round(sy - size), d, d);
     }
     ctx.globalAlpha = 1;
   }
@@ -778,9 +825,23 @@ export function createRenderer(canvas) {
     // god rays descending from the top of the world
     const w = world.width, h = world.height;
     const rayBottom = h * 0.55;
-    if (view.y0 > rayBottom) return;
+    if (view.y0 > rayBottom || quality === 0) return;
     ctx.globalCompositeOperation = 'lighter';
     const n = 9;
+    if (rayGradKey !== w + 'x' + h) {
+      // One gradient per ray, built once per world size; the time-varying strength is applied
+      // through globalAlpha (stops are the original ones divided by the peak a*1.6).
+      rayGradKey = w + 'x' + h;
+      rayGrads = [];
+      for (let i = 0; i < n; i++) {
+        const len = rayBottom * (0.6 + ((i * 37) % 40) / 100);
+        const g = ctx.createLinearGradient(0, -40, 0, len);
+        g.addColorStop(0, 'rgba(120,200,255,1)');
+        g.addColorStop(0.4, `rgba(80,160,230,${0.7 / 1.6})`);
+        g.addColorStop(1, 'rgba(40,110,200,0)');
+        rayGrads.push(g);
+      }
+    }
     for (let i = 0; i < n; i++) {
       const base = ((i + 0.5) / n) * w + Math.sin(time * 0.05 + i * 1.7) * w * 0.03;
       const sway = Math.sin(time * 0.11 + i * 2.3) * w * 0.05;
@@ -790,11 +851,8 @@ export function createRenderer(canvas) {
       const x0 = base, x1 = base + sway + w * 0.06;
       if (Math.max(x0, x1) + wBot < view.x0 || Math.min(x0, x1) - wBot > view.x1) continue;
       const a = 0.05 + 0.035 * Math.sin(time * 0.23 + i * 1.3);
-      const g = ctx.createLinearGradient(0, -40, 0, len);
-      g.addColorStop(0, `rgba(120,200,255,${a * 1.6})`);
-      g.addColorStop(0.4, `rgba(80,160,230,${a * 0.7})`);
-      g.addColorStop(1, 'rgba(40,110,200,0)');
-      ctx.fillStyle = g;
+      ctx.globalAlpha = a * 1.6;
+      ctx.fillStyle = rayGrads[i];
       ctx.beginPath();
       ctx.moveTo(x0 - wTop, -40);
       ctx.lineTo(x0 + wTop, -40);
@@ -803,13 +861,15 @@ export function createRenderer(canvas) {
       ctx.closePath();
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
     // caustic shimmer: drifting soft cyan blobs along the top band
     const img = sprites.soft[hueIdx(192)];
     const band = Math.min(h * 0.14, 300);
     if (view.y0 < band + 120) {
       const cols = 26;
+      const rowsN = quality >= 2 ? 3 : 2;
       for (let i = 0; i < cols; i++) {
-        for (let j = 0; j < 3; j++) {
+        for (let j = 0; j < rowsN; j++) {
           const seed = i * 7.31 + j * 3.17;
           const x = ((i + 0.5) / cols) * w + Math.sin(time * 0.31 + seed) * 70 + Math.sin(time * 0.13 + seed * 2) * 40;
           const y = j * band * 0.4 + 20 + Math.sin(time * 0.27 + seed * 1.3) * 30;
@@ -941,11 +1001,11 @@ export function createRenderer(canvas) {
       strokeArms(shape.arms);
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = (0.45 + 0.45 * out) * flick;
-      ctx.strokeStyle = `hsl(${(v.hue ?? 40) - 12},100%,45%)`;
+      ctx.strokeStyle = hsl((v.hue ?? 40) - 12, 100, 45);
       ctx.lineWidth = 3.2;
       strokeArms(shape.arms);
       ctx.globalAlpha = (0.4 + 0.5 * out) * flick;
-      ctx.strokeStyle = `hsl(${(v.hue ?? 40) + 8},100%,78%)`;
+      ctx.strokeStyle = hsl((v.hue ?? 40) + 8, 100, 78);
       ctx.lineWidth = 1.1;
       strokeArms(shape.arms);
       // hot mouth
@@ -1033,15 +1093,16 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
   }
 
-  function drawTrails(list) {
+  function drawTrails(list, sts) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    for (const c of list) {
-      const st = anim.get(c.id);
-      const tr = st && st.trail;
-      if (!tr || tr.length < 3) continue;
-      ctx.strokeStyle = `hsla(${c.hue},90%,60%,${0.16 * st.alpha})`;
+    for (let k = 0; k < list.length; k++) {
+      const c = list[k], st = sts[k];
+      const tr = st.trail;
+      if (tr.length < 3) continue;
+      ctx.globalAlpha = 0.16 * st.alpha;
+      ctx.strokeStyle = hsl(c.hue, 90, 60);
       ctx.lineWidth = c.radius * 0.4;
       ctx.beginPath();
       ctx.moveTo(tr[0], tr[1]);
@@ -1049,6 +1110,7 @@ export function createRenderer(canvas) {
       ctx.lineTo(c.x, c.y);
       ctx.stroke();
     }
+    ctx.globalAlpha = 1;
   }
 
   function drawEffects(dt, view) {
@@ -1091,7 +1153,7 @@ export function createRenderer(canvas) {
       if (g.x + rad < view.x0 || g.x - rad > view.x1 || g.y + rad < view.y0 || g.y - rad > view.y1) continue;
       const a = (1 - k) * Math.min(1, g.bright);
       ctx.globalAlpha = a;
-      ctx.strokeStyle = `hsl(${g.hue},100%,${60 + Math.min(30, g.bright * 12)}%)`;
+      ctx.strokeStyle = hsl(g.hue, 100, 60 + Math.min(30, g.bright * 12));
       ctx.lineWidth = g.width * (1 + (1 - k)) / Math.sqrt(camera.zoom);
       ctx.beginPath();
       ctx.arc(g.x, g.y, rad, 0, TAU);
@@ -1106,11 +1168,11 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 1;
   }
 
-  function drawMarkers(byId) {
+  function drawMarkers(creatures) {
     const z = camera.zoom;
     ctx.globalCompositeOperation = 'source-over';
     if (hoverId != null && hoverId !== selectedId) {
-      const c = byId.get(hoverId);
+      const c = findById(creatures, hoverId);
       if (c) {
         ctx.globalAlpha = 0.45;
         ctx.strokeStyle = `hsl(${c.hue},60%,85%)`;
@@ -1121,7 +1183,7 @@ export function createRenderer(canvas) {
       }
     }
     if (selectedId != null) {
-      const c = byId.get(selectedId);
+      const c = findById(creatures, selectedId);
       if (c) {
         const R = c.radius * 2.2 + 10 / z;
         ctx.globalAlpha = 0.95;
@@ -1171,10 +1233,49 @@ export function createRenderer(canvas) {
     ctx.fillRect(0, 0, W, H);
   }
 
+  // ---------- adaptive quality ----------
+  // quality 2 = full, 1 = reduced (fewer snow flakes / caustics, tighter halos, coarser LOD),
+  // 0 = minimal (no god rays or trails, sparse snow, smallest halos). Driven by an EMA of frame
+  // work time: main.js reports total work per frame via noteFrameTime(ms) (sim + render + UI);
+  // without reports the renderer's own render() time is used. Hysteresis: drop a level after
+  // ~1 s above 14 ms; climb back after a calm period below 9 ms that doubles after every drop
+  // (4 s, 8 s, ... capped at 60 s) so it does not oscillate around a threshold.
+  const Q_SLOW_MS = 14, Q_FAST_MS = 9, Q_DOWN_AFTER = 1, Q_UP_BASE = 4, Q_UP_MAX = 60;
+  let quality = 2, qualityOverride = null;
+  let workEma = 0, reportedWork = -1, slowFor = 0, fastFor = 0, upAfter = Q_UP_BASE;
+  let lastRenderMs = 0, visibleCount = 0;
+  const stats = { renderMs: 0, workEma: 0, quality: 2, visible: 0, detailed: 0 };
+  function updateQuality(dt) {
+    const work = reportedWork >= 0 ? reportedWork : lastRenderMs;
+    reportedWork = -1;
+    workEma = workEma ? workEma * 0.9 + work * 0.1 : work;
+    if (qualityOverride != null) { quality = qualityOverride; return; }
+    if (workEma > Q_SLOW_MS) {
+      fastFor = 0; slowFor += dt;
+      if (slowFor > Q_DOWN_AFTER && quality > 0) { quality--; slowFor = 0; upAfter = Math.min(Q_UP_MAX, upAfter * 2); }
+    } else if (workEma < Q_FAST_MS) {
+      slowFor = 0; fastFor += dt;
+      if (fastFor > upAfter && quality < 2) { quality++; fastFor = 0; }
+    } else {
+      slowFor = Math.max(0, slowFor - dt); fastFor = 0;
+    }
+  }
+
+  function findById(list, id) {
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  // per-frame scratch for the batched creature passes (reused, no allocation)
+  const visList = [], visSt = [];
+  const byDiet = (a, b) => a.diet - b.diet;
+
   // ---------- main render ----------
   function render(world, frameDt) {
+    const t0 = performance.now();
     const dt = clamp(Number.isFinite(frameDt) ? frameDt : 1 / 60, 0, 0.1);
     time += dt; frame++;
+    updateQuality(dt);
     eatBudget = Math.min(eatBudget + dt * 30, 12);
     resize();
     if (world) {
@@ -1184,12 +1285,10 @@ export function createRenderer(canvas) {
     }
 
     const creatures = (world && world.creatures) || [];
-    const byId = new Map();
-    for (let i = 0; i < creatures.length; i++) byId.set(creatures[i].id, creatures[i]);
 
     // camera follow
     if (followId != null) {
-      const c = byId.get(followId);
+      const c = findById(creatures, followId);
       if (c) {
         const k = 1 - Math.exp(-dt * 4);
         camera.x = lerp(camera.x, c.x, k);
@@ -1200,7 +1299,7 @@ export function createRenderer(canvas) {
     drawBackground(world);
     if (world) drawSeasonTint(world);
     drawSnow(dt);
-    if (!world) { drawVignette(); return; }
+    if (!world) { drawVignette(); finish(t0); return; }
 
     const m = 60;
     const view = {
@@ -1217,8 +1316,8 @@ export function createRenderer(canvas) {
     drawBubbles(dt, view);
 
     // update per-creature animation state & cull
-    const visible = [];
-    const trailOn = camera.zoom > 0.45;
+    const visible = visList;
+    visible.length = 0;
     for (let i = 0; i < creatures.length; i++) {
       const c = creatures[i];
       let st = anim.get(c.id);
@@ -1231,8 +1330,8 @@ export function createRenderer(canvas) {
         const tr = st.trail;
         const lx = tr[tr.length - 2], ly = tr[tr.length - 1];
         if (lx !== undefined && Math.abs(lx - c.x) + Math.abs(ly - c.y) > 200) tr.length = 0; // teleport
+        if (tr.length >= 16) { tr.copyWithin(0, 2); tr.length -= 2; }
         tr.push(c.x, c.y);
-        if (tr.length > 16) tr.splice(0, 2);
       }
       const pad = c.radius * 6;
       if (c.x + pad < view.x0 || c.x - pad > view.x1 || c.y + pad < view.y0 || c.y - pad > view.y1) continue;
@@ -1240,20 +1339,98 @@ export function createRenderer(canvas) {
     }
     if (frame % 120 === 0) for (const [id, st] of anim) if (frame - st.seen > 60) anim.delete(id);
 
-    if (trailOn) drawTrails(visible);
     // draw grazers first, predators on top
-    visible.sort((a, b) => a.diet - b.diet);
-    const z = camera.zoom;
-    for (let i = 0; i < visible.length; i++) {
-      const c = visible[i];
-      drawCreatureOn(ctx, sprites, time, setWorldTransform, c, anim.get(c.id), c.radius * z);
+    visible.sort(byDiet);
+    const nVis = visible.length;
+    visSt.length = nVis;
+    for (let i = 0; i < nVis; i++) {
+      const c = visible[i], st = anim.get(c.id);
+      st.alpha = vitality(c);
+      visSt[i] = st;
     }
-    setWorldTransform();
+    visibleCount = nVis;
+
+    const z = camera.zoom;
+    // Trails: skipped at minimal quality and when the screen is crowded.
+    const trailOn = z > 0.45 && quality >= 1 && nVis < (quality >= 2 ? 450 : 220);
+    if (trailOn) drawTrails(visible, visSt);
+
+    // LOD thresholds (on-screen radius in CSS px). Crowded screens and lower quality levels draw
+    // more creatures as halo+dot, and fewer with fine details.
+    const crowd = nVis > 320 ? 1.4 : nVis > 160 ? 0.7 : 0;
+    const tinyPx = 2.2 + crowd + (quality === 2 ? 0 : quality === 1 ? 0.8 : 2);
+    const finePx = 6 + crowd * 2 + (quality === 2 ? 0 : quality === 1 ? 3 : 8);
+    // Halo crop: the outer rim of the glow sprite is nearly transparent; at reduced quality only
+    // the inner part is blitted (same scale), cutting fill cost ~35-60%.
+    const crop = quality === 2 ? 1 : quality === 1 ? 0.8 : 0.62;
+    const sx0 = SPRITE * (1 - crop) / 2, sw = SPRITE * crop;
+
+    // Pass 1 (additive, world transform): halos, and halo+dot for tiny creatures.
+    ctx.globalCompositeOperation = 'lighter';
+    let detailed = 0;
+    for (let i = 0; i < nVis; i++) {
+      const c = visible[i], st = visSt[i];
+      const vit = st.alpha;
+      const img = sprites.glow[hueIdx(c.hue)];
+      const hA = haloAlpha(c, vit);
+      st.hA = hA;
+      const hs = haloSize(c) * crop;
+      ctx.globalAlpha = hA;
+      if (crop === 1) ctx.drawImage(img, c.x - hs, c.y - hs, hs * 2, hs * 2);
+      else ctx.drawImage(img, sx0, sx0, sw, sw, c.x - hs, c.y - hs, hs * 2, hs * 2);
+      const lodPx = c.radius * z;
+      st.lod = lodPx < tinyPx ? 0 : lodPx < finePx ? 1 : 2;
+      if (st.lod === 0) {
+        ctx.globalAlpha = 0.9 * vit;
+        const cs = c.radius * 1.1;
+        ctx.drawImage(img, c.x - cs, c.y - cs, cs * 2, cs * 2);
+      } else detailed++;
+    }
+
+    // Pass 2: bodies. One setTransform per creature (world * translate * rotate folded together).
+    if (detailed) {
+      const k = dpr * z;
+      const ox = (W / 2) * dpr - camera.x * k, oy = (H / 2) * dpr - camera.y * k;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      for (let i = 0; i < nVis; i++) {
+        const st = visSt[i];
+        if (st.lod === 0) continue;
+        const c = visible[i];
+        const ang = c.angle || 0;
+        const cs = Math.cos(ang) * k, sn = Math.sin(ang) * k;
+        ctx.setTransform(cs, sn, -sn, cs, ox + c.x * k, oy + c.y * k);
+        drawBody(ctx, sprites, time, c, st, st.alpha, st.hA, st.lod === 2);
+      }
+      // Pass 3 (additive, world transform): bright nuclei.
+      setWorldTransform();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < nVis; i++) {
+        const st = visSt[i];
+        if (st.lod === 0) continue;
+        const c = visible[i];
+        const pulse = c.pulse || 0;
+        const cs = c.radius * (0.9 + pulse * 0.8);
+        ctx.globalAlpha = clamp(0.55 * st.alpha + pulse * 0.5, 0, 1);
+        ctx.drawImage(sprites.glow[hueIdx(c.hue)], c.x - cs, c.y - cs, cs * 2, cs * 2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    stats.detailed = detailed;
     drawEffects(dt, view);
-    drawMarkers(byId);
+    drawMarkers(creatures);
     drawVignette();
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
+    finish(t0);
+  }
+
+  function finish(t0) {
+    lastRenderMs = performance.now() - t0;
+    stats.renderMs = lastRenderMs;
+    stats.workEma = workEma;
+    stats.quality = quality;
+    stats.visible = visibleCount;
   }
 
   resize();
@@ -1276,5 +1453,13 @@ export function createRenderer(canvas) {
     onFollowChange(cb) { followListener = cb; },
     /** Extra: re-fit camera to whole world. */
     fitWorld() { if (lastWorld) { fit(lastWorld); userMoved = false; setFollow(null); } },
+    /** Extra: current adaptive quality level, 0 (minimal) .. 2 (full). */
+    get quality() { return quality; },
+    /** Extra: pin quality to 0..2, or null to return to automatic. */
+    setQuality(q) { qualityOverride = q == null ? null : clamp(Math.round(q), 0, 2); if (qualityOverride != null) quality = qualityOverride; },
+    /** Extra: report the total work time of the last frame (ms; sim + render + UI) to drive adaptive quality. */
+    noteFrameTime(ms) { if (Number.isFinite(ms)) reportedWork = ms; },
+    /** Extra: perf counters of the last frame { renderMs, workEma, quality, visible, detailed }. */
+    get stats() { return stats; },
   };
 }
