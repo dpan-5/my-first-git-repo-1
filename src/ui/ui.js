@@ -150,7 +150,7 @@ export function createUI(opts = {}) {
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× to 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
     ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['L', 'Genome Lab'], ['A', 'Challenges'], ['Y', 'Timeline (rewind)'],
-    ['V', 'Lenses (⇧V cycles)'], ['C', 'Cinema mode'], ['K', 'Photo mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
+    ['V', 'Lenses (⇧V cycles)'], ['C', 'Cinema mode'], ['K', 'Photo mode'], ['N', 'Mini-map'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
     el('div', { class: 'pop-title' }, 'Shortcuts'),

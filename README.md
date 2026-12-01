@@ -31,6 +31,8 @@ You don't control the creatures directly. You can watch them, inspect individual
 - **A living geography**: warm **thermal vents** pour rich food and heat into the water, **basalt reefs** split populations apart (good for speciation), and slow **seasons** of bloom and scarcity rearrange who thrives.
 - **Save / load** (`Ctrl/⌘+S`, `Ctrl/⌘+O`): worlds save to a small gzipped `.lumen` file and resume exactly where they left off, with autosave and "Resume previous dive" on start.
 - **Scenarios**: six preset starting worlds on the start screen (*The long peace*, *Red ocean*, *Cambrian explosion*, *The great thinning*, *Island reefs*, *Lone survivors*), each picked by simulating hundreds of seeds and described only by what was measured. Link one directly with `?scenario=red-ocean`.
+- **Installable & offline**: a service worker and web manifest let you install Lumen Deep and run it offline.
+- **Mini-map** (`N`) and **spatial audio**: a sonar overview of the whole ocean; selecting a creature plays a sonar ping, each species has its own timbre, and sounds pan and fade with the camera.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
 
 | | |
@@ -69,6 +71,7 @@ You don't control the creatures directly. You can watch them, inspect individual
 | `L` | Genome Lab |
 | `V` / `Shift V` | Lens picker / cycle lenses |
 | `K` | Photo mode |
+| `N` | Mini-map |
 | `C` | Cinema mode |
 | `H` | Hide the interface |
 | `Ctrl/⌘ S` / `Ctrl/⌘ O` | Save / load a world |
@@ -161,6 +164,7 @@ SPEC.md             module contracts between the pieces
 ```sh
 npm test             # unit tests for the simulation (Node 22+, no dependencies)
 npm run e2e          # headless browser smoke test
+npm run e2e:panels   # every panel, shortcut and the phone More sheet (23 checks)
 ```
 
 The e2e smoke test starts a small static server, opens the page in Chromium at desktop (1440×900) and mobile (390×844) sizes, and presses **Dive**. After letting the sim run for a few seconds, it saves screenshots to `tests/e2e/out/` and checks that the canvas isn't blank and that no page errors occurred. It uses Playwright if Playwright is installed and skips cleanly if it isn't.
