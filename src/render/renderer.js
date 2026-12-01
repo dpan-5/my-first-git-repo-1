@@ -61,6 +61,9 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
   const sprites = buildSprites();
   canvas.style.touchAction = 'none';
+  // Guarantee a CSS size independent of the backing store, otherwise
+  // clientWidth tracks canvas.width and the canvas grows every frame.
+  Object.assign(canvas.style, { position: 'fixed', inset: '0', width: '100%', height: '100%', display: 'block' });
 
   let dpr = 1, W = 1, H = 1;           // W,H in CSS px
   const camera = { x: 0, y: 0, zoom: 1 };
