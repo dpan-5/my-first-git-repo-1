@@ -244,6 +244,21 @@ export function createChronicle() {
     };
   }
 
+  const CAUSE_TEXT = {
+    'red tide': (c) => `A red tide bled through the water. The toxin took ${c.n} creatures before the currents could thin it.`,
+    plague: (c) => `A wasting sickness swept the hunters. ${c.N} predators died, and for a while the grazers fed unwatched.`,
+  };
+  const SEASON_LEAN = [
+    ({ pop }) => `The plankton thins. The water clears to an empty black, and ${pop} mouths must share what little drifts down. Lean times sort the swift from the hopeful.`,
+    () => 'Scarcity has come. The currents carry less each hour; the grazers cluster at the vents like travellers around a fire.',
+    () => 'The great thinning begins. I expect the journal to grow sadder before the bloom returns.',
+  ];
+  const SEASON_FAT = [
+    ({ pop }) => `The bloom returns. Green light thickens in the currents and the ${pop} survivors of the lean months feed without fear for a while.`,
+    () => 'Plenty, again. The water is soup; every lineage that endured the scarcity now breeds as if to make up for lost time.',
+    () => 'A season of abundance opens. In such times even the clumsy prosper — and the hunters grow fat behind them.',
+  ];
+
   function add(world, kind, text, { hue = 190, speciesId, title, tick = world.tick } = {}) {
     const tide = tideOf(tick);
     const e = { tick, era: `Tide ${tide}`, tide, kind, hue: Math.round(hue) || 0, text };
@@ -526,9 +541,15 @@ export function createChronicle() {
             break;
           }
           case 'death':
-            if (e.cause === 'cataclysm') { st.cata++; st.cataTick = tick; }
+            // Anything that isn't a natural death (god powers: cataclysm, red tide, plague…)
+            if (e.cause && e.cause !== 'starvation' && e.cause !== 'predation' && e.cause !== 'age') {
+              st.cata++; st.cataTick = tick; st.cataCause = e.cause;
+            }
             break;
           case 'bloom': st.blooms++; break;
+          case 'season':
+            if (e.name === 'Scarcity' || e.name === 'Bloom') st.seasonPending = e;
+            break;
         }
       }
     }
@@ -541,7 +562,11 @@ export function createChronicle() {
       const extTxt = ext.length ? ` ${ext.length === 1 ? 'One lineage was' : `${Num(ext.length)} lineages were`} lost with them: ${listSpecies(ext, 5)}.` : '';
       const n = st.cata; st.cata = 0;
       st.lastCrash = tick; // the crash that follows is no separate news
-      add(world, 'cataclysm', P(T.cataclysm, world)({ N: n < 13 ? Num(n) : String(n), n: num(n), ext: extTxt }), { hue: 15, title: 'Cataclysm' });
+      const cause = st.cataCause;
+      const special = CAUSE_TEXT[cause];
+      const text = special ? special({ N: n < 13 ? Num(n) : String(n), n: num(n) }) + extTxt
+        : P(T.cataclysm, world)({ N: n < 13 ? Num(n) : String(n), n: num(n), ext: extTxt });
+      add(world, 'cataclysm', text, { hue: cause === 'plague' ? 290 : 15, title: special ? (cause === 'plague' ? 'Plague' : 'Red tide') : 'Cataclysm' });
     }
 
     // 3. extinction bursts, once settled
@@ -575,6 +600,15 @@ export function createChronicle() {
         (!st.immigrantSeen || free(world) || st.immigrantsPending.length >= 4)) {
       st.immigrantSeen = true;
       writeImmigrants(world);
+    }
+
+    // 5b. seasons: a short note when the lean or the plentiful season arrives
+    if (st.seasonPending && free(world)) {
+      const e = st.seasonPending; st.seasonPending = null;
+      const arr = e.name === 'Scarcity' ? SEASON_LEAN : SEASON_FAT;
+      const pop = world.creatures.length;
+      add(world, 'season', P(arr, world)({ pop }), { hue: e.hue ?? (e.name === 'Scarcity' ? 215 : 150), title: e.name === 'Scarcity' ? 'The lean season' : 'The bloom season' });
+      return;
     }
 
     // 6. milestones & filler on history ticks, when the journal has room
