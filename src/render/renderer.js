@@ -20,16 +20,21 @@ function makeCanvas(w, h) {
 }
 
 // Radial glow sprite: bright core falling off to transparent.
-function makeGlow(hue, sat, light, coreWhite) {
+// `extent` < 1 builds a tighter variant: the same profile out to `extent` of the radius, then a
+// fade to fully transparent at the sprite edge (used for cheaper, smaller halos at reduced quality;
+// drawn at extent * the normal size so the core keeps its scale).
+function makeGlow(hue, sat, light, coreWhite, extent = 1) {
   const c = makeCanvas(SPRITE, SPRITE);
   const g = c.getContext('2d');
   const m = SPRITE / 2;
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
+  const e = 1 / extent;
   if (coreWhite) grd.addColorStop(0, `hsla(${hue},${sat}%,${Math.min(96, light + 30)}%,1)`);
   else grd.addColorStop(0, `hsla(${hue},${sat}%,${light + 10}%,0.9)`);
-  grd.addColorStop(0.12, `hsla(${hue},${sat}%,${light}%,0.7)`);
-  grd.addColorStop(0.35, `hsla(${hue},${sat}%,${light - 10}%,0.22)`);
-  grd.addColorStop(0.65, `hsla(${hue},${sat}%,${light - 20}%,0.06)`);
+  grd.addColorStop(0.12 * e, `hsla(${hue},${sat}%,${light}%,0.7)`);
+  grd.addColorStop(0.35 * e, `hsla(${hue},${sat}%,${light - 10}%,0.22)`);
+  // tight variants skip the faint 0.06 shoulder and fade linearly to zero (no visible rim)
+  if (extent >= 1) grd.addColorStop(0.65, `hsla(${hue},${sat}%,${light - 20}%,0.06)`);
   grd.addColorStop(1, `hsla(${hue},${sat}%,${light - 25}%,0)`);
   g.fillStyle = grd;
   g.fillRect(0, 0, SPRITE, SPRITE);
@@ -552,6 +557,7 @@ export function createRenderer(canvas) {
   const MAX_BUBBLES = 220;
   let seasonTint = 0, seasonTintWorld = null, seasonFlash = 0, seasonFlashHue = 130;
   let rayGradKey = '', rayGrads = [];
+  let quality = 2, qualityOverride = null;  // adaptive quality level (see updateQuality)
 
   // ---------- sizing ----------
   let vignette = null, vignetteKey = '';
@@ -706,6 +712,7 @@ export function createRenderer(canvas) {
     rings.push({ x, y, hue, maxR, life, max: life, width, bright });
   }
   function burst(x, y, hue, n, speed, life, size) {
+    if (quality < 2) n = Math.max(1, Math.round(n * (quality === 1 ? 0.6 : 0.35)));
     for (let i = 0; i < n; i++) {
       const a = Math.random() * TAU, s = speed * (0.3 + Math.random() * 0.9);
       addParticle(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6),
@@ -763,20 +770,55 @@ export function createRenderer(canvas) {
   }
 
   // ---------- drawing helpers ----------
+  const BG_STOPS = [
+    [-0.2, 22, 70, 110], [0, 12, 44, 78], [0.25, 5, 22, 44], [0.6, 2, 9, 22], [1, 1, 3, 9], [1.2, 0, 1, 4],
+  ];
+  const bgRGB = [0, 0, 0];
   function bgColorAt(t) {
-    // t = depth fraction 0 (surface/top) .. 1 (abyss)
+    // t = depth fraction 0 (surface/top) .. 1 (abyss); writes the colour into bgRGB
     t = clamp(t, -0.2, 1.2);
-    const stops = [
-      [-0.2, 22, 70, 110], [0, 12, 44, 78], [0.25, 5, 22, 44], [0.6, 2, 9, 22], [1, 1, 3, 9], [1.2, 0, 1, 4],
-    ];
-    for (let i = 1; i < stops.length; i++) {
-      if (t <= stops[i][0]) {
-        const a = stops[i - 1], b = stops[i];
+    bgRGB[0] = 0; bgRGB[1] = 1; bgRGB[2] = 4;
+    for (let i = 1; i < BG_STOPS.length; i++) {
+      if (t <= BG_STOPS[i][0]) {
+        const a = BG_STOPS[i - 1], b = BG_STOPS[i];
         const k = (t - a[0]) / (b[0] - a[0]);
-        return `rgb(${lerp(a[1], b[1], k) | 0},${lerp(a[2], b[2], k) | 0},${lerp(a[3], b[3], k) | 0})`;
+        bgRGB[0] = lerp(a[1], b[1], k); bgRGB[1] = lerp(a[2], b[2], k); bgRGB[2] = lerp(a[3], b[3], k);
+        break;
       }
     }
-    return 'rgb(0,1,4)';
+    return bgRGB;
+  }
+
+  // Season tint & flash are uniform washes (additive / source-over of a flat colour). Over the opaque
+  // background they are affine per channel, so they commute with the gradient's linear interpolation
+  // and can be folded into the gradient stops: one full-screen fill instead of up to three.
+  const flashRGB = [0, 0, 0];
+  function hslToRgb(h, s, l) {
+    h = mod(h, 360) / 360; s /= 100; l /= 100;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const f = (t) => {
+      t = mod(t, 1);
+      return 255 * (t < 1 / 6 ? p + (q - p) * 6 * t : t < 0.5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p);
+    };
+    flashRGB[0] = f(h + 1 / 3); flashRGB[1] = f(h); flashRGB[2] = f(h - 1 / 3);
+    return flashRGB;
+  }
+  function tintStop(c, world) {
+    if (world) {
+      if (seasonTint > 0.01) {            // Bloom: faint green wash (additive)
+        const a = 0.55 * seasonTint;
+        c[0] += 4 * a; c[1] += 26 * a; c[2] += 14 * a;
+      } else if (seasonTint < -0.01) {    // Scarcity: colder, darker water (source-over)
+        const a = 0.26 * -seasonTint;
+        c[0] = c[0] * (1 - a); c[1] = c[1] * (1 - a) + 4 * a; c[2] = c[2] * (1 - a) + 24 * a;
+      }
+      if (seasonFlash > 0) {              // gentle wash of colour when a season turns (additive)
+        const a = 0.07 * Math.sin(seasonFlash * Math.PI);
+        const f = hslToRgb(seasonFlashHue, 70, 40);
+        c[0] += f[0] * a; c[1] += f[1] * a; c[2] += f[2] * a;
+      }
+    }
+    return `rgb(${clamp(Math.round(c[0]), 0, 255)},${clamp(Math.round(c[1]), 0, 255)},${clamp(Math.round(c[2]), 0, 255)})`;
   }
 
   function drawBackground(world) {
@@ -786,7 +828,7 @@ export function createRenderer(canvas) {
     const h = world ? world.height : 2000;
     const top = screenToWorld(0, 0).y, bot = screenToWorld(0, H).y;
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, bgColorAt(lerp(top, bot, i / 4) / h));
+    for (let i = 0; i <= 4; i++) g.addColorStop(i / 4, tintStop(bgColorAt(lerp(top, bot, i / 4) / h), world));
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   }
@@ -901,28 +943,12 @@ export function createRenderer(canvas) {
   }
 
   // ---------- geography ----------
-  function drawSeasonTint(world) {
+  function updateSeasonTint(world) {
     const s = world && world.season;
     const target = s && s.enabled !== false ? clamp(((s.plankton ?? 1) - 1) / 0.55, -1, 1) : 0;
     if (seasonTintWorld !== world) { seasonTintWorld = world; seasonTint = target; }
     seasonTint = lerp(seasonTint, target, 0.02);
     seasonFlash = Math.max(0, seasonFlash - 0.006);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (seasonTint > 0.01) {          // Bloom: faint green wash
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = `rgba(4,26,14,${(0.55 * seasonTint).toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    } else if (seasonTint < -0.01) {  // Scarcity: colder, darker water
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = `rgba(0,4,24,${(0.26 * -seasonTint).toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-    if (seasonFlash > 0) {            // gentle wash of colour when a season turns
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = `hsla(${seasonFlashHue},70%,40%,${(0.07 * Math.sin(seasonFlash * Math.PI)).toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
-    ctx.globalCompositeOperation = 'source-over';
   }
 
   function drawRocks(world, view) {
@@ -1230,7 +1256,18 @@ export function createRenderer(canvas) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = vignette;
-    ctx.fillRect(0, 0, W, H);
+    // The gradient is fully transparent inside radius 0.35*min(W,H): skip the square inscribed in
+    // that circle (one path of four bands around it) instead of blending every pixel.
+    const hs = Math.floor(Math.min(W, H) * 0.35 * Math.SQRT1_2) - 1;
+    const x0 = Math.ceil(W / 2 - hs), x1 = Math.floor(W / 2 + hs), y0 = Math.ceil(H / 2 - hs), y1 = Math.floor(H / 2 + hs);
+    if (hs > 8) {
+      ctx.beginPath();
+      ctx.rect(0, 0, W, y0);
+      ctx.rect(0, y1, W, H - y1);
+      ctx.rect(0, y0, x0, y1 - y0);
+      ctx.rect(x1, y0, W - x1, y1 - y0);
+      ctx.fill();
+    } else ctx.fillRect(0, 0, W, H);
   }
 
   // ---------- adaptive quality ----------
@@ -1239,26 +1276,41 @@ export function createRenderer(canvas) {
   // work time: main.js reports total work per frame via noteFrameTime(ms) (sim + render + UI);
   // without reports the renderer's own render() time is used. Hysteresis: drop a level after
   // ~1 s above 14 ms; climb back after a calm period below 9 ms that doubles after every drop
-  // (4 s, 8 s, ... capped at 60 s) so it does not oscillate around a threshold.
+  // (4 s, 8 s, ... capped at 60 s) so it does not oscillate around a threshold. The real frame
+  // interval also counts (GPU/compositor-bound frames show up there, not in JS time): sustained
+  // intervals above 22 ms (< ~45 fps) degrade, and upgrading requires intervals near vsync.
   const Q_SLOW_MS = 14, Q_FAST_MS = 9, Q_DOWN_AFTER = 1, Q_UP_BASE = 4, Q_UP_MAX = 60;
-  let quality = 2, qualityOverride = null;
   let workEma = 0, reportedWork = -1, slowFor = 0, fastFor = 0, upAfter = Q_UP_BASE;
+  let intervalEma = 1000 / 60;
   let lastRenderMs = 0, visibleCount = 0;
-  const stats = { renderMs: 0, workEma: 0, quality: 2, visible: 0, detailed: 0 };
+  const stats = { renderMs: 0, workEma: 0, intervalEma: 0, quality: 2, visible: 0, detailed: 0 };
   function updateQuality(dt) {
     const work = reportedWork >= 0 ? reportedWork : lastRenderMs;
     reportedWork = -1;
     workEma = workEma ? workEma * 0.9 + work * 0.1 : work;
+    const interval = dt * 1000;
+    if (interval > 0 && interval < 80) intervalEma = intervalEma * 0.9 + interval * 0.1; // ignore stalls / hidden tab
     if (qualityOverride != null) { quality = qualityOverride; return; }
-    if (workEma > Q_SLOW_MS) {
+    if (workEma > Q_SLOW_MS || intervalEma > 22) {
       fastFor = 0; slowFor += dt;
       if (slowFor > Q_DOWN_AFTER && quality > 0) { quality--; slowFor = 0; upAfter = Math.min(Q_UP_MAX, upAfter * 2); }
-    } else if (workEma < Q_FAST_MS) {
+    } else if (workEma < Q_FAST_MS && intervalEma < 18.5) {
       slowFor = 0; fastFor += dt;
       if (fastFor > upAfter && quality < 2) { quality++; fastFor = 0; }
     } else {
       slowFor = Math.max(0, slowFor - dt); fastFor = 0;
     }
+  }
+
+  const tightCache = new Map();          // extent -> glow sprites (built lazily)
+  function tightGlow(extent) {
+    let arr = tightCache.get(extent);
+    if (!arr) {
+      arr = [];
+      for (let i = 0; i < HUE_BUCKETS; i++) arr.push(makeGlow((i * 360) / HUE_BUCKETS, 100, 58, true, extent));
+      tightCache.set(extent, arr);
+    }
+    return arr;
   }
 
   function findById(list, id) {
@@ -1296,8 +1348,8 @@ export function createRenderer(canvas) {
       } else setFollow(null);
     }
 
-    drawBackground(world);
-    if (world) drawSeasonTint(world);
+    if (world) updateSeasonTint(world);
+    drawBackground(world);                // includes the season tint/flash wash
     drawSnow(dt);
     if (!world) { drawVignette(); finish(t0); return; }
 
@@ -1357,13 +1409,13 @@ export function createRenderer(canvas) {
 
     // LOD thresholds (on-screen radius in CSS px). Crowded screens and lower quality levels draw
     // more creatures as halo+dot, and fewer with fine details.
-    const crowd = nVis > 320 ? 1.4 : nVis > 160 ? 0.7 : 0;
+    const crowd = nVis > 400 ? 0.8 : nVis > 250 ? 0.4 : 0;
     const tinyPx = 2.2 + crowd + (quality === 2 ? 0 : quality === 1 ? 0.8 : 2);
     const finePx = 6 + crowd * 2 + (quality === 2 ? 0 : quality === 1 ? 3 : 8);
-    // Halo crop: the outer rim of the glow sprite is nearly transparent; at reduced quality only
-    // the inner part is blitted (same scale), cutting fill cost ~35-60%.
-    const crop = quality === 2 ? 1 : quality === 1 ? 0.8 : 0.62;
-    const sx0 = SPRITE * (1 - crop) / 2, sw = SPRITE * crop;
+    // Halo extent: at reduced quality halos use tighter sprites (same core, faint rim shortened and
+    // faded to zero at the edge) drawn smaller: -40% / -58% fill. Full quality is unchanged.
+    const crop = quality === 2 ? 1 : quality === 1 ? 0.8 : 0.68;
+    const haloSprites = quality === 2 ? sprites.glow : tightGlow(crop);
 
     // Pass 1 (additive, world transform): halos, and halo+dot for tiny creatures.
     ctx.globalCompositeOperation = 'lighter';
@@ -1371,13 +1423,13 @@ export function createRenderer(canvas) {
     for (let i = 0; i < nVis; i++) {
       const c = visible[i], st = visSt[i];
       const vit = st.alpha;
-      const img = sprites.glow[hueIdx(c.hue)];
+      const hIdx = hueIdx(c.hue);
+      const img = sprites.glow[hIdx];
       const hA = haloAlpha(c, vit);
       st.hA = hA;
       const hs = haloSize(c) * crop;
       ctx.globalAlpha = hA;
-      if (crop === 1) ctx.drawImage(img, c.x - hs, c.y - hs, hs * 2, hs * 2);
-      else ctx.drawImage(img, sx0, sx0, sw, sw, c.x - hs, c.y - hs, hs * 2, hs * 2);
+      ctx.drawImage(haloSprites[hIdx], c.x - hs, c.y - hs, hs * 2, hs * 2);
       const lodPx = c.radius * z;
       st.lod = lodPx < tinyPx ? 0 : lodPx < finePx ? 1 : 2;
       if (st.lod === 0) {
@@ -1429,6 +1481,7 @@ export function createRenderer(canvas) {
     lastRenderMs = performance.now() - t0;
     stats.renderMs = lastRenderMs;
     stats.workEma = workEma;
+    stats.intervalEma = intervalEma;
     stats.quality = quality;
     stats.visible = visibleCount;
   }
