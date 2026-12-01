@@ -1,6 +1,6 @@
 // Lumen Deep — simulation core. Pure JS, no DOM; runs in browser and Node.
 import { createRng } from './rng.js';
-import { randomGenome, mutate, distance, think, IN, N_IN, N_HID, N_OUT, OUT } from './genome.js';
+import { randomGenome, mutate, distance, think, IN, N_IN, N_HID, N_OUT, OUT, TRAITS, N_WEIGHTS } from './genome.js';
 import { speciesName } from './names.js';
 
 export const TICK_DT = 1 / 30;
@@ -753,5 +753,45 @@ export function introduce(world, n = 5, diet) {
     world.events.push({ type: 'speciation', x: c.x, y: c.y, hue: sp.hue, creatureId: c.id, speciesId: spId, name: sp.name, immigrant: true });
     out.push(c);
   }
+  return out;
+}
+
+// Release a hand-designed genome (Genome Lab). Founds ONE new species (marked `designed: true`)
+// and adds `count` creatures near (x, y); with count > 1 the extras are slight mutants of the
+// design. Traits are clamped to TRAITS bounds and missing weights zero-filled, so any
+// genome-like object is safe. Returns the new creatures.
+export function introduceGenome(world, genome, x, y, { count = 1, name } = {}) {
+  const rng = world._rng;
+  const traits = {};
+  for (const k of Object.keys(TRAITS)) {
+    const [a, b] = TRAITS[k];
+    const v = Number(genome?.traits?.[k]);
+    const d = (a + b) / 2;
+    traits[k] = k === 'hue' ? (((Number.isFinite(v) ? v : 190) % 360) + 360) % 360 : clamp(Number.isFinite(v) ? v : d, a, b);
+  }
+  const w = new Float32Array(N_WEIGHTS);
+  if (genome?.w) for (let i = 0; i < N_WEIGHTS; i++) { const v = Number(genome.w[i]); w[i] = Number.isFinite(v) ? clamp(v, -4, 4) : 0; }
+  const base = { traits, w };
+  const spId = foundSpecies(world, base, null);
+  const sp = world.species.get(spId);
+  sp.designed = true;
+  const clean = typeof name === 'string' ? name.replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 32) : '';
+  if (clean) sp.name = clean;
+  const n = clamp(Math.floor(Number(count)) || 1, 1, 50);
+  const cx = clamp(Number.isFinite(x) ? x : world.width / 2, 20, world.width - 20);
+  const cy = clamp(Number.isFinite(y) ? y : world.height / 2, 20, world.height - 20);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const g = i === 0 ? base : mutate(rng, base, 0.3);
+    const r = i === 0 ? 0 : 12 + Math.sqrt(rng.next()) * 50;
+    const a = rng.range(0, TAU);
+    const c = addCreature(world, g, clamp(cx + Math.cos(a) * r, 10, world.width - 10), clamp(cy + Math.sin(a) * r, 10, world.height - 10), {
+      speciesId: spId, energyFrac: 0.8,
+    });
+    pushOutOfRocks(world, c);
+    out.push(c);
+  }
+  const c0 = out[0];
+  world.events.push({ type: 'speciation', x: c0.x, y: c0.y, hue: sp.hue, creatureId: c0.id, speciesId: spId, name: sp.name, designed: true });
   return out;
 }
