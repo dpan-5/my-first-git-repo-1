@@ -16,6 +16,18 @@ const HISTORY_EVERY = 30;
 const HISTORY_MAX = 600;
 
 const TAU = Math.PI * 2;
+
+export const DEFAULT_PARAMS = {
+  plankton: 1,        // multiplier on plankton spawn rate (0..3)
+  mutation: 1,        // multiplier on mutation rate (0..4)
+  speciation: SPECIATION_DISTANCE, // genetic distance to found a new species (0.3..1.2)
+  metabolism: 1,      // multiplier on energy costs (0.5..2)
+  predation: 1,       // multiplier on predator attack success (0..2)
+  immigration: true,  // spawn random newcomers when population collapses
+};
+export const PARAM_RANGES = {
+  plankton: [0, 3], mutation: [0, 4], speciation: [0.3, 1.2], metabolism: [0.5, 2], predation: [0, 2],
+};
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 // ---------------------------------------------------------------- world
@@ -37,6 +49,8 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) | 0, width = 3200
     _grid: null,
     _scratch: { inp: new Float32Array(N_IN), out: new Float32Array(N_OUT), hid: new Float32Array(N_HID) },
     _nextBloom: 600,
+    // Live-tunable environment knobs (UI may mutate these at any time).
+    params: { ...DEFAULT_PARAMS },
   };
   for (let i = 0; i < 5; i++) {
     world._currents.push({
@@ -233,7 +247,8 @@ export function step(world) {
     if (cur.x < 100 || cur.x > world.width - 100) { cur.a = Math.PI - cur.a; cur.x = clamp(cur.x, 100, world.width - 100); }
     if (cur.y < 100 || cur.y > world.height - 100) { cur.a = -cur.a; cur.y = clamp(cur.y, 100, world.height - 100); }
   }
-  let spawn = PLANKTON_PER_SEC * TICK_DT;
+  const P = world.params;
+  let spawn = PLANKTON_PER_SEC * P.plankton * TICK_DT;
   while (spawn > 0) { if (rng.next() < spawn) addPlankton(world); spawn -= 1; }
   if (world.tick >= world._nextBloom) {
     world._nextBloom = world.tick + rng.int(30 * 15, 30 * 35);
@@ -321,7 +336,7 @@ export function step(world) {
 
     // --- metabolism
     const t = c.genome.traits;
-    const cost = (0.9 * t.size * t.size + 2.2 * t.speed * t.speed * thrust * thrust * t.size + 0.5 * t.sense * t.sense + 0.25 * t.glow) * TICK_DT;
+    const cost = (0.9 * t.size * t.size + 2.2 * t.speed * t.speed * thrust * thrust * t.size + 0.5 * t.sense * t.sense + 0.25 * t.glow) * TICK_DT * P.metabolism;
     c.energy -= cost;
     c.pulse *= 0.93;
     if (c._cool > 0) c._cool--;
@@ -354,7 +369,7 @@ export function step(world) {
         if (dx * dx + dy * dy > rr * rr) return;
         if (c._attackCool > 0) return;
         c._attackCool = 12;
-        if (rng.next() > 0.18 + 0.5 * c.diet - 0.2 * o.genome.traits.speed) return;
+        if (rng.next() > (0.18 + 0.5 * c.diet - 0.2 * o.genome.traits.speed) * P.predation) return;
         o._alive = false;
         o._cause = 'predation';
         c.energy = Math.min(c.maxEnergy, c.energy + (o.energy * 0.7 + o.maxEnergy * 0.3) * (0.3 + 0.7 * c.diet));
@@ -377,7 +392,7 @@ export function step(world) {
   // Births
   for (const p of births) {
     if (!p._alive) continue;
-    const genome = mutate(rng, p.genome, 1);
+    const genome = P.mutation > 0 ? mutate(rng, p.genome, P.mutation) : p.genome;
     const childMax = deriveStats(genome).maxEnergy;
     const give = Math.min(childMax * 0.45, p.energy * 0.45);
     p.energy -= give / 0.85;
@@ -387,7 +402,7 @@ export function step(world) {
     const parentSp = world.species.get(p.speciesId);
     let spId = p.speciesId;
     let speciated = false;
-    if (parentSp && distance(genome, parentSp.founder) > SPECIATION_DISTANCE) {
+    if (parentSp && distance(genome, parentSp.founder) > P.speciation) {
       spId = foundSpecies(world, genome, parentSp);
       speciated = true;
     }
@@ -431,7 +446,7 @@ export function step(world) {
   if (anyEaten) world.food = world.food.filter((f) => !f._eaten);
 
   // Immigration keeps the world from dying out completely.
-  if (world.creatures.length < MIN_POPULATION && world.tick % 45 === 0) {
+  if (P.immigration && world.creatures.length < MIN_POPULATION && world.tick % 45 === 0) {
     const genome = randomGenome(rng);
     const spId = foundSpecies(world, genome, null);
     const c = addCreature(world, genome, rng.range(50, W - 50), rng.range(50, H - 50), { speciesId: spId, energyFrac: 0.7 });
@@ -451,4 +466,32 @@ function sample(world) {
   }
   world.history.push({ tick: world.tick, population: world.creatures.length, food: world.food.length, grazers, predators, species });
   if (world.history.length > HISTORY_MAX) world.history.shift();
+}
+
+// ---------------------------------------------------------------- god powers
+// Kill a random fraction of creatures (optionally only within radius of x,y).
+// Deaths/extinctions are processed on the next step(), so events flow normally.
+export function cull(world, fraction = 0.5, x = null, y = null, radius = Infinity, cause = 'cataclysm') {
+  const rng = world._rng;
+  let n = 0;
+  for (const c of world.creatures) {
+    if (x !== null && Math.hypot(c.x - x, c.y - y) > radius) continue;
+    if (rng.next() < fraction) { c._alive = false; c._cause = cause; n++; }
+  }
+  return n;
+}
+
+// Release a few random newcomers (each founds a new species).
+export function introduce(world, n = 5, diet) {
+  const rng = world._rng;
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const genome = randomGenome(rng, diet);
+    const spId = foundSpecies(world, genome, null);
+    const c = addCreature(world, genome, rng.range(50, world.width - 50), rng.range(50, world.height - 50), { speciesId: spId, energyFrac: 0.8 });
+    const sp = world.species.get(spId);
+    world.events.push({ type: 'speciation', x: c.x, y: c.y, hue: sp.hue, creatureId: c.id, speciesId: spId, name: sp.name, immigrant: true });
+    out.push(c);
+  }
+  return out;
 }
