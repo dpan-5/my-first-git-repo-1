@@ -33,7 +33,11 @@ You don't control the creatures directly. You can watch them, inspect individual
 - **Scenarios**: six curated starting worlds on the start screen (*The Long Peace*, *Red Ocean*, *Cambrian Explosion*, *The Great Thinning*, *Island Reefs*, *Lone Survivors*), each chosen by simulating hundreds of seeds and described only by what was measured. Link one directly with `?scenario=red-ocean`.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
 
-![cinema mode](docs/cinema.png)
+| | |
+| --- | --- |
+| ![start screen with curated scenarios](docs/start.png) | ![cinema mode](docs/cinema.png) |
+| ![Genome Lab](docs/lab.png) | ![territory lens](docs/lens-territory.png) |
+| ![Tree of Life](docs/tree.png) | ![Environment and Chronicle panels](docs/panels.png) |
 
 ## Controls
 
