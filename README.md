@@ -23,6 +23,9 @@ You don't control the creatures directly. You can watch them, inspect individual
 - **Field Guide** (`G`): an illustrated plate for every species, past and present, with a generated common name, ancestry, trait bars and description, plus a records page. **Save card** exports a shareable PNG.
 - **Tree of Life** (`T`): an interactive phylogeny of every species that ever lived.
 - **Environment** (`E`): live sliders for plankton, mutation rate, speciation threshold, metabolism and predator lethality, presets ("Cambrian explosion", "Arms race"…), and god powers: plankton bloom, red tide, predator plague, ice age, and releasing newcomers.
+- **Timeline** (`Y`): rewind the ocean to any earlier tide. Fate is fixed until you intervene, so rewinding and doing nothing replays the same history exactly. Feed or play god and you've branched an alternate history; abandoned branches stay on the scrubber so you can jump back.
+- **Challenges & Discoveries** (`A`): discoveries that unlock as evolution produces them (*Apex*, *Leviathan*, *Deep time*…) and harder challenges (*Pacifist sea*, *Balance of power*, *Hands off*), with achievement toasts.
+- **A living geography**: warm **thermal vents** pour rich food and heat into the water, **basalt reefs** split populations apart (good for speciation), and slow **seasons** of bloom and scarcity rearrange who thrives.
 - **Save / load** (`Ctrl/⌘+S`, `Ctrl/⌘+O`): worlds save to a small gzipped `.lumen` file and resume exactly where they left off, with autosave and "Resume previous dive" on start.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
 
@@ -53,6 +56,8 @@ You don't control the creatures directly. You can watch them, inspect individual
 | `E` | Environment panel |
 | `J` | The Chronicle |
 | `G` | Field Guide |
+| `A` | Challenges & discoveries |
+| `Y` | Timeline (rewind / branch) |
 | `C` | Cinema mode |
 | `H` | Hide the interface |
 | `Ctrl/⌘ S` / `Ctrl/⌘ O` | Save / load a world |
@@ -90,7 +95,7 @@ Behaviour such as chasing, fleeing or schooling around food is not programmed. I
 
 ### Energy model
 
-Creatures spend energy every tick just to live, plus more for moving, so faster, bigger and longer-sighted bodies burn more. Grazers gain energy from plankton, and predators gain it by catching other creatures. A creature that runs out of energy starves, dead creatures leave carcasses that others can eat, and old creatures eventually die of age. Plankton regrows over time and sometimes appears in **blooms**.
+Creatures spend energy every tick just to live, plus more for moving, so faster, bigger and longer-sighted bodies burn more. Grazers gain energy from plankton, and predators gain it by catching other creatures. A creature that runs out of energy starves, dead creatures leave carcasses that others can eat, and old creatures eventually die of age. Plankton regrows over time, sometimes appears in **blooms**, and waxes and wanes with the **seasons**. Thermal vents emit richer food but cost extra heat to linger near; reefs are solid obstacles creatures must steer around (the brain's wall sense also fires for rocks ahead).
 
 ### Reproduction & mutation
 
@@ -99,6 +104,10 @@ Once a creature has enough energy, it splits off a child and hands over part of 
 ### Speciation
 
 Every creature belongs to a species. When a newborn's genome is far enough from its species' founder by **genetic distance** (a weighted difference across traits and brain weights), it founds a new species that records its parent species. Each species tracks its current and peak population, its birth tick and its extinction tick, and together these make up the tree of life and the population charts.
+
+## Performance
+
+The simulation uses a flat counting-sort spatial grid, allocation-free inner loops and an unrolled brain evaluation, and runs about 3–4k ticks/s for ~240 creatures in Node. Optimizations were checked to leave each seed's history bit-identical. The renderer batches halo/body passes, caches colour styles, uses level-of-detail, and adjusts quality (2/1/0) on its own when frames run long. The main loop gives the simulation a fixed time budget each frame, so 8× speed doesn't stall rendering.
 
 ## Project structure
 
@@ -116,6 +125,9 @@ src/cinema/         cinematic auto-director
 src/fieldguide/     species plates, records, PNG cards
 src/controls/       environment sliders, presets, god powers
 src/persist/        save/load files, autosave (gzip)
+src/timeline/       snapshots, rewind and branching histories
+src/challenges/     discoveries, challenges, achievement toasts
+src/tour/           first-run guided tour
 tests/*.test.mjs    unit tests (node --test)
 tests/e2e/          browser smoke test (Playwright)
 SPEC.md             module contracts between the pieces
