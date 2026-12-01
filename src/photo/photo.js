@@ -66,7 +66,9 @@ body.ld-photo-on :is([class*="ld-ctl"], [class*="ld-chron"], [class*="ld-tl-"], 
 .ld-photo-frame i:nth-child(2) { left: 66.666%; top: 0; bottom: 0; width: 1px; }
 .ld-photo-frame i:nth-child(3) { top: 33.333%; left: 0; right: 0; height: 1px; }
 .ld-photo-frame i:nth-child(4) { top: 66.666%; left: 0; right: 0; height: 1px; }
-.ld-photo-tint, .ld-photo-vig, .ld-photo-grain { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; }
+/* direct children of body (not inside .ld-photo-layer) so mix-blend-mode blends with the canvas, not an isolated group */
+.ld-photo-tint, .ld-photo-vig, .ld-photo-grain { position: fixed; z-index: 1054; pointer-events: none; opacity: 0; transition: opacity .3s; }
+.ld-photo-tint[hidden], .ld-photo-vig[hidden], .ld-photo-grain[hidden] { display: none; }
 .ld-photo-tint { mix-blend-mode: soft-light; }
 .ld-photo-vig { background: radial-gradient(ellipse at 50% 50%, transparent 48%, rgba(0, 2, 8, 0.95) 120%); }
 .ld-photo-grain { mix-blend-mode: overlay; background-size: 256px 256px; }
@@ -228,7 +230,9 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
   const capName = h('b');
   const capMeta = h('span');
   const cap = h('div', { class: 'ld-photo-cap', 'aria-hidden': 'true' }, [capName, capMeta]);
-  const layer = h('div', { class: 'ld-photo-layer', hidden: '' }, [tint, vig, grain, frame, cap]);
+  const layer = h('div', { class: 'ld-photo-layer', hidden: '' }, [frame, cap]);
+  const fx = [tint, vig, grain];
+  for (const n of fx) n.hidden = true;
   const flash = h('div', { class: 'ld-photo-flash' });
   const hint = h('div', { class: 'ld-photo-hint', hidden: '' , text: 'Photo mode · drag to frame · scroll to zoom' });
 
@@ -264,7 +268,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
     h('div', { class: 'ld-photo-sep' }),
     h('div', { class: 'ld-photo-grp act' }, [shootBtn, exitBtn]),
   ]);
-  document.body.append(layer, bar, flash, hint);
+  document.body.append(tint, vig, grain, layer, bar, flash, hint);
 
   // ---------- state ----------
   const opts = { aspect: 'free', filter: 'none', caption: true, grain: false };
@@ -370,6 +374,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
     lastFocus = document.activeElement;
     document.body.classList.add('ld-photo-on');
     layer.hidden = false;
+    for (const n of fx) n.hidden = false;
     bar.hidden = false;
     hint.hidden = false;
     hint.classList.remove('fade');
@@ -393,6 +398,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
     window.removeEventListener('resize', layout);
     document.body.classList.remove('ld-photo-on');
     layer.hidden = true;
+    for (const n of fx) n.hidden = true;
     bar.hidden = true;
     hint.hidden = true;
     canvas.style.filter = prevFilter;
@@ -512,11 +518,11 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
       }
 
       const u = Math.min(ow, oh) / 100;   // 1% of the short side
-      const pad = Math.max(16 * k, u * 4.5);
+      const pad = Math.max(12 * k, u * 4.5);
       g.textBaseline = 'alphabetic';
       if (opts.caption) {
-        const nameSize = Math.max(18 * k, u * 4.2);
-        const metaSize = Math.max(10 * k, u * 1.75);
+        const nameSize = Math.max(13 * k, u * 4.2);
+        const metaSize = Math.max(7.5 * k, u * 1.75);
         // soft shade behind the caption for legibility
         const shade = g.createLinearGradient(0, oh - pad * 4.5, 0, oh);
         shade.addColorStop(0, 'rgba(0,3,10,0)');
@@ -538,7 +544,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
         g.shadowColor = 'transparent';
       }
       // watermark
-      const wmSize = Math.max(9 * k, u * 1.25);
+      const wmSize = Math.max(6.5 * k, u * 1.15);
       g.font = `600 ${wmSize}px ${getComputedStyle(document.body).fontFamily || 'sans-serif'}`;
       g.fillStyle = 'rgba(222,241,251,0.5)';
       spaced(g, 'LUMEN DEEP', ow - pad * 0.8, oh - pad * 0.8, wmSize * 0.28, 'right');

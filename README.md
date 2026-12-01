@@ -25,6 +25,9 @@ You don't control the creatures directly. You can watch them, inspect individual
 - **Environment** (`E`): live sliders for plankton, mutation rate, speciation threshold, metabolism and predator lethality, presets ("Cambrian explosion", "Arms race"…), and god powers: plankton bloom, red tide, predator plague, ice age, and releasing newcomers.
 - **Timeline** (`Y`): rewind the ocean to any earlier tide. Fate is fixed until you intervene, so rewinding and doing nothing replays the same history exactly. Feed or play god and you've branched an alternate history; abandoned branches stay on the scrubber so you can jump back.
 - **Challenges & Discoveries** (`A`): discoveries that unlock as evolution produces them (*Apex*, *Leviathan*, *Deep time*…) and harder challenges (*Pacifist sea*, *Balance of power*, *Hands off*), with achievement toasts.
+- **Genome Lab** (`L`): design your own creature. Set size, speed, senses, diet, glow, fertility, colour and temperament with a live animated preview and an energy-budget warning, name your species, and release it into the deep to see whether it survives.
+- **Lenses** (`V`, `Shift+V` to cycle): recolour the ocean by diet, speed, size, senses, generation, age, energy or kinship, or overlay population density and species territories.
+- **Photo mode** (`K`): pause, hide the UI, frame (16:9, 1:1, 9:16), pick a look (Noir, Abyss, Ember), add a caption, and export a 2× PNG.
 - **A living geography**: warm **thermal vents** pour rich food and heat into the water, **basalt reefs** split populations apart (good for speciation), and slow **seasons** of bloom and scarcity rearrange who thrives.
 - **Save / load** (`Ctrl/⌘+S`, `Ctrl/⌘+O`): worlds save to a small gzipped `.lumen` file and resume exactly where they left off, with autosave and "Resume previous dive" on start.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
@@ -58,6 +61,9 @@ You don't control the creatures directly. You can watch them, inspect individual
 | `G` | Field Guide |
 | `A` | Challenges & discoveries |
 | `Y` | Timeline (rewind / branch) |
+| `L` | Genome Lab |
+| `V` / `Shift V` | Lens picker / cycle lenses |
+| `K` | Photo mode |
 | `C` | Cinema mode |
 | `H` | Hide the interface |
 | `Ctrl/⌘ S` / `Ctrl/⌘ O` | Save / load a world |
@@ -128,6 +134,9 @@ src/persist/        save/load files, autosave (gzip)
 src/timeline/       snapshots, rewind and branching histories
 src/challenges/     discoveries, challenges, achievement toasts
 src/tour/           first-run guided tour
+src/lab/            Genome Lab creature designer
+src/lens/           lens picker (renderer does the recolouring)
+src/photo/          photo mode + high-res PNG export
 tests/*.test.mjs    unit tests (node --test)
 tests/e2e/          browser smoke test (Playwright)
 SPEC.md             module contracts between the pieces

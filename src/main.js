@@ -13,6 +13,7 @@ import { createTimeline } from './timeline/timeline.js';
 import { createTimelinePanel } from './timeline/panel.js';
 import { createLab } from './lab/lab.js';
 import { createLensPicker } from './lens/lens.js';
+import { createPhotoMode } from './photo/photo.js';
 import { createTour } from './tour/tour.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
@@ -120,10 +121,18 @@ const lab = createLab(document.body, {
   },
 });
 const lenses = createLensPicker(document.body, { renderer, getWorld: () => state.world });
+const photo = createPhotoMode({
+  renderer, canvas,
+  getWorld: () => state.world,
+  getState: () => state,
+  setPaused: (b) => { state.paused = b; },
+  notify: (m) => notify(m),
+});
+const togglePhoto = () => { if (!state.started) return; if (director.enabled) director.toggle(); photo.toggle(); };
 const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
 
 const panels = {
-  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel, lab, lens: lenses,
+  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel, lab, lens: lenses, photo: { toggle: togglePhoto },
   cinema: { toggle: () => { if (state.started) director.toggle(); } },
   guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
 };
@@ -210,7 +219,8 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
-  if (k === 'c') { if (state.started) director.toggle(); e.preventDefault(); }
+  if (k === 'c') { if (state.started && !photo.active) director.toggle(); e.preventDefault(); }
+  if (k === 'k') { togglePhoto(); e.preventDefault(); }
   if (k === 'v') { if (e.shiftKey) lenses.cycle(); else lenses.toggle(); e.preventDefault(); }
   if (k === 'l') { lab.toggle(); e.preventDefault(); }
   if (k === 'y') { tlPanel.toggle(); e.preventDefault(); }
@@ -339,4 +349,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, lab, lenses, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, lab, lenses, photo, step, drainEvents };
