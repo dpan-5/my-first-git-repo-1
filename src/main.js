@@ -9,6 +9,8 @@ import { createFieldGuide } from './fieldguide/fieldguide.js';
 import { createDirector } from './cinema/director.js';
 import { createChallenges } from './challenges/challenges.js';
 import { createChallengesPanel, createUnlockToaster } from './challenges/panel.js';
+import { createTimeline } from './timeline/timeline.js';
+import { createTimelinePanel } from './timeline/panel.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
 import { saveToFile, loadFromFile, autosave, autosaveSync, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
@@ -89,6 +91,11 @@ const challenges = createChallenges();
 const chalPanel = createChallengesPanel(document.body, challenges);
 const toaster = createUnlockToaster(document.body, challenges);
 
+const timeline = createTimeline({ every: 1800, max: 40 });
+const tlPanel = createTimelinePanel(document.body, timeline, {
+  onRestore(w) { swapWorld(w, { rewind: true }); notify('Rewound · fate is fixed until you intervene'); },
+});
+
 const chronicle = createChronicle();
 const chronHost = document.createElement('div');
 chronHost.id = 'chronicle-host';
@@ -97,7 +104,7 @@ const chronPanel = createChroniclePanel(chronHost, chronicle, { onSelectSpecies(
 const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
 
 const panels = {
-  tree, controls, chronicle: chronPanel, challenges: chalPanel,
+  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel,
   cinema: { toggle: () => { if (state.started) director.toggle(); } },
   guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
 };
@@ -106,11 +113,11 @@ function reset(seed) {
   swapWorld(createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 }));
 }
 
-function swapWorld(w) {
+function swapWorld(w, { rewind = false } = {}) {
   state.world = w;
   acc = 0;
   tree.update(w);
-  challenges.resetRun();
+  if (!rewind) { challenges.resetRun(); timeline.reset(); }
   select(null);
   setFollow(null);
   ui.setWorld(state.world);
@@ -185,6 +192,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (k === 'c') { if (state.started) director.toggle(); e.preventDefault(); }
+  if (k === 'y') { tlPanel.toggle(); e.preventDefault(); }
   if (k === 'a') { chalPanel.toggle(); e.preventDefault(); }
   if (k === 'j') { chronPanel.toggle(); e.preventDefault(); }
   if (k === 'g') { guide.toggle(selectedSpeciesId()); e.preventDefault(); }
@@ -242,9 +250,15 @@ window.addEventListener('keydown', (e) => {
 let last = performance.now();
 let acc = 0;
 let fpsAcc = 0, fpsFrames = 0;
-const MAX_STEPS_PER_FRAME = 40;
+// Sim stepping is bounded by a time budget rather than a fixed step count: at high speeds we
+// step until the accumulator is drained or SIM_BUDGET_MS of this frame have been spent, so a slow
+// device runs the sim slower instead of dropping frames. Ticks themselves stay fixed-size and
+// deterministic; only how many run per frame varies. MAX_STEPS_PER_FRAME is a safety cap.
+const MAX_STEPS_PER_FRAME = 60;
+const SIM_BUDGET_MS = 10;
 
 function frame(now) {
+  const frameStart = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   fpsAcc += dt; fpsFrames++;
@@ -255,13 +269,18 @@ function frame(now) {
     // Before "Dive in" the sim idles gently behind the overlay.
     acc += dt * (state.started ? state.speed : 0.5);
     let n = 0;
-    while (acc >= TICK_DT && n < MAX_STEPS_PER_FRAME) { step(world); acc -= TICK_DT; n++; }
-    if (n === MAX_STEPS_PER_FRAME) acc = 0; // can't keep up; drop time rather than spiral
+    while (acc >= TICK_DT && n < MAX_STEPS_PER_FRAME) {
+      step(world); acc -= TICK_DT; n++;
+      if (performance.now() - frameStart > SIM_BUDGET_MS) break;
+    }
+    // Can't keep up: keep at most one tick of backlog and drop the rest rather than spiral.
+    if (acc > TICK_DT) acc = TICK_DT;
   }
 
   const events = drainEvents(world);
   chronicle.observe(events, world);
   challenges.observe(events, world);
+  if (state.started) timeline.observe(world);
   if (events.length) {
     renderer.handleEvents(events);
     if (state.started) { audio.handleEvents(events, world); ui.handleEvents(events, world); }
@@ -280,7 +299,7 @@ function frame(now) {
   ui.update(world, {
     paused: state.paused, speed: state.speed, selectedId: state.selectedId, following: state.following,
     audioOn: audio.started && audio.enabled, cinema: director.enabled,
-    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled, challenges: chalPanel.visible },
+    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled, challenges: chalPanel.visible, timeline: tlPanel.visible },
     tool: state.tool, fps: state.fps,
   });
   if (tree.visible) tree.update(world);
@@ -288,10 +307,12 @@ function frame(now) {
   guide.update(world);
   chronPanel.update(world);
   chalPanel.update(world);
+  tlPanel.update(world);
   if (state.started) toaster.update();
+  renderer.noteFrameTime?.(performance.now() - frameStart);   // drives adaptive render quality
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, step, drainEvents };

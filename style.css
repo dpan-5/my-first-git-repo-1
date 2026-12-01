@@ -193,6 +193,15 @@ body.ld-cinema-on .hud .dock * { pointer-events: none !important; }
 .stat:first-child { flex-direction: column; }
 .stat:first-child .stat-line::after { content: none; }
 .stat-fps .stat-value { color: var(--ink-2); font-size: 13px; }
+/* Desktop: labels must never overlap; drop the FPS readout when the bar gets crowded. */
+@media (min-width: 1440px) {
+  .stat { flex: 0 0 auto; }
+  .stat-label { white-space: nowrap; }
+}
+@media (min-width: 1440px) and (max-width: 1599px) {
+  .stat-fps { display: none; }
+  .stat { padding: 0 10px; }
+}
 .stat-fps.warn .stat-value { color: var(--gold); }
 .hud.is-paused .stat:first-child .stat-value { color: var(--gold); animation: blink 1.6s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .45; } }
@@ -816,8 +825,8 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .col-right { width: 290px; }
 }
 
-/* ---------- compact (tablet / small laptop): two-row top bar ---------- */
-@media (min-width: 700px) and (max-width: 1199px) {
+/* ---------- compact (tablet / laptop < 1440px): two-row top bar ---------- */
+@media (min-width: 700px) and (max-width: 1439px) {
   :root { --top-h: 101px; }
   .topbar { flex-wrap: wrap; row-gap: 6px; padding: 8px 10px; }
   .stats { flex: 1 1 auto; justify-content: flex-end; border-left: 0; }
@@ -870,7 +879,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .help-btn, .help-btn + .popover, .controls > .pop-anchor:last-child { display: none; } /* keyboard shortcuts are moot on touch */
   .controls > .pop-anchor > .icon-btn { width: 100%; }
   .seg-tool { grid-column: span 2; }
-  .panel-btns { grid-column: span 2; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .panel-btns { grid-column: span 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 
   .icon-btn { height: 40px; min-width: 0; padding: 0 4px; }
   .seg { padding: 0; gap: 1px; display: flex; }
