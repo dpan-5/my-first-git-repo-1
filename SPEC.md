@@ -181,3 +181,36 @@ world.season = { phase, name, plankton, index, enabled }
   quarter changes (not while `params.seasons` is false).
 - `DEFAULT_PARAMS.seasons = true` (toggle).
 - Extra exports: `SEASONS` (names in order), `insideRock(world, x, y, pad = 0)`.
+
+## Module index (as built)
+
+All feature modules are mounted by `src/main.js`, which owns the world object, the
+fixed-timestep loop and keyboard routing. Each panel module injects its own styles
+(class prefix in brackets) and follows the layout conventions documented at the top
+of `style.css` (`--ld-top`, z-index scale, `ld:panel-open` events, compact < 1200px,
+phone < 700px).
+
+| Module | Key | Entry point | Notes |
+| --- | --- | --- | --- |
+| `src/sim/world.js` | – | `createWorld`, `step`, `spawnFood`, `cull`, `introduce`, `introduceGenome` | deterministic per seed; vents, rocks, seasons |
+| `src/sim/serialize.js` | – | `serializeWorld`, `deserializeWorld` | versioned, bit-exact round trip |
+| `src/render/renderer.js` | – | `createRenderer(canvas)` | adaptive quality, `setLens`, `drawCreatureFigure` |
+| `src/audio/audio.js` | M | `createAudio()` | generative WebAudio, season mood |
+| `src/ui/` | – | `createUI(opts)` | top bar, charts, species, inspector, feed, start overlay (`.hud`) |
+| `src/lineage/tree.js` | T | `createTreeView` | Tree of Life (`ld-tree-`) |
+| `src/controls/controls.js` | E | `createControls` | params, presets, god powers (`ld-ctl-`) |
+| `src/chronicle/` | J | `createChronicle`, `createChroniclePanel` | auto-written journal (`ld-chron-`) |
+| `src/fieldguide/fieldguide.js` | G | `createFieldGuide` | species plates, records, PNG cards (`ld-guide-`) |
+| `src/lab/` | L | `createLab` | Genome Lab designer (`ld-lab-`) |
+| `src/challenges/` | A | `createChallenges`, `createChallengesPanel`, `createUnlockToaster` | discoveries & challenges (`ld-chal-`) |
+| `src/timeline/` | Y | `createTimeline`, `createTimelinePanel` | snapshots, rewind, branches (`ld-tl-`) |
+| `src/lens/lens.js` | V / ⇧V | `createLensPicker` | lens chips + legend (`ld-lens-`) |
+| `src/cinema/director.js` | C | `createDirector` | auto camera + captions (`ld-cine-`) |
+| `src/photo/photo.js` | K | `createPhotoMode` | framing, filters, 2× PNG (`ld-photo-`) |
+| `src/persist/persist.js` | Ctrl S / O | `saveToFile`, `loadFromFile`, `autosave*` | gzip `.lumen` files, localStorage autosave |
+| `src/tour/tour.js` | – | `createTour` | first-run coach marks (`ld-tour-`) |
+| `src/scenarios/scenarios.js` | – | `SCENARIOS`, `createScenarioWorld` | curated starts, `?scenario=` |
+
+World swaps go through `swapWorld(w, { rewind })` in main.js. A normal swap (reset, load, scenario)
+resets the challenges' per-run progress and the timeline. A rewind instead calls `chronicle.rewind(w)` and
+`challenges.adopt(w)`, so their history is kept.
