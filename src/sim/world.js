@@ -340,36 +340,44 @@ function foundSpecies(world, genome, parentSpecies) {
 }
 
 // ---------------------------------------------------------------- spatial grid
+// Flat counting-sort grid: items of cell k live in items[start[k] .. start[k+1]-1], in the same
+// (insertion) order the old per-cell bucket arrays had, so neighbourhood scans visit candidates in
+// exactly the same order (ties and rng draws stay deterministic). Cells of one grid row are
+// contiguous, so a query scans one index range per row. Rebuilt once per tick, no allocation.
+function makeLayer(n) {
+  return { start: new Int32Array(n + 1), cursor: new Int32Array(n + 1), cell: new Int32Array(256), items: [] };
+}
+
+function fillLayer(layer, list, cols, rows, n) {
+  const len = list.length;
+  if (layer.cell.length < len) layer.cell = new Int32Array(Math.max(len, layer.cell.length * 2));
+  const cell = layer.cell, start = layer.start, cursor = layer.cursor, items = layer.items;
+  start.fill(0);
+  const rmax = rows - 1, cmax = cols - 1;
+  for (let i = 0; i < len; i++) {
+    const e = list[i];
+    let gy = (e.y / CELL) | 0, gx = (e.x / CELL) | 0;
+    gy = gy < 0 ? 0 : gy > rmax ? rmax : gy;
+    gx = gx < 0 ? 0 : gx > cmax ? cmax : gx;
+    const k = gy * cols + gx;
+    cell[i] = k;
+    start[k + 1]++;
+  }
+  for (let k = 0; k < n; k++) { start[k + 1] += start[k]; cursor[k] = start[k]; }
+  items.length = len;
+  for (let i = 0; i < len; i++) items[cursor[cell[i]]++] = list[i];
+}
+
 function buildGrid(world) {
   const cols = Math.ceil(world.width / CELL), rows = Math.ceil(world.height / CELL);
   let g = world._grid;
-  if (!g || g.cols !== cols || g.rows !== rows) {
-    g = world._grid = { cols, rows, c: Array.from({ length: cols * rows }, () => []), f: Array.from({ length: cols * rows }, () => []) };
+  if (!g || g.cols !== cols || g.rows !== rows || !g.cl) {
+    const n = cols * rows;
+    g = world._grid = { cols, rows, n, cl: makeLayer(n), fl: makeLayer(n), births: [] };
   }
-  for (const b of g.c) b.length = 0;
-  for (const b of g.f) b.length = 0;
-  const idx = (x, y) => clamp((y / CELL) | 0, 0, rows - 1) * cols + clamp((x / CELL) | 0, 0, cols - 1);
-  for (const c of world.creatures) g.c[idx(c.x, c.y)].push(c);
-  for (const f of world.food) g.f[idx(f.x, f.y)].push(f);
+  fillLayer(g.cl, world.creatures, cols, rows, g.n);
+  fillLayer(g.fl, world.food, cols, rows, g.n);
   return g;
-}
-
-// Visit buckets overlapping circle (x,y,r).
-function forNear(g, buckets, x, y, r, fn) {
-  const x0 = clamp(((x - r) / CELL) | 0, 0, g.cols - 1), x1 = clamp(((x + r) / CELL) | 0, 0, g.cols - 1);
-  const y0 = clamp(((y - r) / CELL) | 0, 0, g.rows - 1), y1 = clamp(((y + r) / CELL) | 0, 0, g.rows - 1);
-  for (let cy = y0; cy <= y1; cy++) {
-    for (let cx = x0; cx <= x1; cx++) {
-      const b = buckets[cy * g.cols + cx];
-      for (let i = 0; i < b.length; i++) fn(b[i]);
-    }
-  }
-}
-
-// How much a creature gets from a food item (0 = not worth it).
-function foodValue(c, f) {
-  if (f.kind !== 'carcass') return 1 - c.diet * 0.95; // plankton & vent food
-  return 0.25 + c.diet * 0.75; // carcass: scavenging favours carnivores
 }
 
 // ---------------------------------------------------------------- step

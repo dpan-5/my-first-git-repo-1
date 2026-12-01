@@ -103,16 +103,58 @@ export function distance(a, b) {
 }
 
 // Forward pass. `inp` Float32Array(N_IN), `out` Float32Array(N_OUT), `hid` scratch Float32Array(N_HID).
+//
+// Performance notes (hot path: once per creature per tick):
+// - Loops are unrolled into local accumulators (N_HID = 8, N_OUT = 3). Every sum is still
+//   accumulated in exactly the reference order (bias, then inputs 0..N_IN-1 / hidden 0..N_HID-1),
+//   so results are bit-identical to the straightforward nested-loop version.
+// - Zero inputs are skipped: adding x*w = ±0 to a sum is the identity (sums can never be -0
+//   here because weights are finite and never -0), and sensors that see nothing are 0.
+// - Hidden activations are rounded through Float32 (Math.fround) exactly as storing them in the
+//   Float32Array `hid` and reading them back did.
+const fround = Math.fround, tanh = Math.tanh;
+const B_H = W1 + W2 + WD, B_O = B_H + N_HID, D0 = W1 + W2;
 export function think(w, inp, out, hid) {
-  const bH = W1 + W2 + WD;
-  const bO = bH + N_HID;
+  if (N_HID !== 8 || N_OUT !== 3) return thinkGeneric(w, inp, out, hid);
+  let s0 = w[B_H], s1 = w[B_H + 1], s2 = w[B_H + 2], s3 = w[B_H + 3];
+  let s4 = w[B_H + 4], s5 = w[B_H + 5], s6 = w[B_H + 6], s7 = w[B_H + 7];
+  for (let i = 0, k = 0; i < N_IN; i++, k += 8) {
+    const x = inp[i];
+    if (x === 0) continue;
+    s0 += x * w[k]; s1 += x * w[k + 1]; s2 += x * w[k + 2]; s3 += x * w[k + 3];
+    s4 += x * w[k + 4]; s5 += x * w[k + 5]; s6 += x * w[k + 6]; s7 += x * w[k + 7];
+  }
+  const h0 = fround(tanh(s0)), h1 = fround(tanh(s1)), h2 = fround(tanh(s2)), h3 = fround(tanh(s3));
+  const h4 = fround(tanh(s4)), h5 = fround(tanh(s5)), h6 = fround(tanh(s6)), h7 = fround(tanh(s7));
+  hid[0] = h0; hid[1] = h1; hid[2] = h2; hid[3] = h3; hid[4] = h4; hid[5] = h5; hid[6] = h6; hid[7] = h7;
+  // hidden -> out (W1 + h*3 + o)
+  let o0 = w[B_O] + h0 * w[W1], o1 = w[B_O + 1] + h0 * w[W1 + 1], o2 = w[B_O + 2] + h0 * w[W1 + 2];
+  o0 += h1 * w[W1 + 3]; o1 += h1 * w[W1 + 4]; o2 += h1 * w[W1 + 5];
+  o0 += h2 * w[W1 + 6]; o1 += h2 * w[W1 + 7]; o2 += h2 * w[W1 + 8];
+  o0 += h3 * w[W1 + 9]; o1 += h3 * w[W1 + 10]; o2 += h3 * w[W1 + 11];
+  o0 += h4 * w[W1 + 12]; o1 += h4 * w[W1 + 13]; o2 += h4 * w[W1 + 14];
+  o0 += h5 * w[W1 + 15]; o1 += h5 * w[W1 + 16]; o2 += h5 * w[W1 + 17];
+  o0 += h6 * w[W1 + 18]; o1 += h6 * w[W1 + 19]; o2 += h6 * w[W1 + 20];
+  o0 += h7 * w[W1 + 21]; o1 += h7 * w[W1 + 22]; o2 += h7 * w[W1 + 23];
+  // direct path (W1 + W2 + i*3 + o)
+  for (let i = 0, k = D0; i < N_IN; i++, k += 3) {
+    const x = inp[i];
+    if (x === 0) continue;
+    o0 += x * w[k]; o1 += x * w[k + 1]; o2 += x * w[k + 2];
+  }
+  out[0] = tanh(o0); out[1] = tanh(o1); out[2] = tanh(o2);
+  return out;
+}
+
+// Reference implementation (kept for clarity / other layer sizes).
+function thinkGeneric(w, inp, out, hid) {
   for (let h = 0; h < N_HID; h++) {
-    let s = w[bH + h];
+    let s = w[B_H + h];
     for (let i = 0; i < N_IN; i++) s += inp[i] * w[i * N_HID + h];
     hid[h] = Math.tanh(s);
   }
   for (let o = 0; o < N_OUT; o++) {
-    let s = w[bO + o];
+    let s = w[B_O + o];
     for (let h = 0; h < N_HID; h++) s += hid[h] * w[W1 + h * N_OUT + o];
     for (let i = 0; i < N_IN; i++) s += inp[i] * w[W1 + W2 + i * N_OUT + o];
     out[o] = Math.tanh(s);
