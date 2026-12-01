@@ -30,6 +30,7 @@ You don't control the creatures directly. You can watch them, inspect individual
 - **Photo mode** (`K`): pause, hide the UI, frame (16:9, 1:1, 9:16), pick a look (Noir, Abyss, Ember), add a caption, and export a 2× PNG.
 - **A living geography**: warm **thermal vents** pour rich food and heat into the water, **basalt reefs** split populations apart (good for speciation), and slow **seasons** of bloom and scarcity rearrange who thrives.
 - **Save / load** (`Ctrl/⌘+S`, `Ctrl/⌘+O`): worlds save to a small gzipped `.lumen` file and resume exactly where they left off, with autosave and "Resume previous dive" on start.
+- **Scenarios**: six curated starting worlds on the start screen (*The Long Peace*, *Red Ocean*, *Cambrian Explosion*, *The Great Thinning*, *Island Reefs*, *Lone Survivors*), each chosen by simulating hundreds of seeds and described only by what was measured. Link one directly with `?scenario=red-ocean`.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
 
 ![cinema mode](docs/cinema.png)
@@ -137,6 +138,7 @@ src/tour/           first-run guided tour
 src/lab/            Genome Lab creature designer
 src/lens/           lens picker (renderer does the recolouring)
 src/photo/          photo mode + high-res PNG export
+src/scenarios/      curated starting worlds
 tests/*.test.mjs    unit tests (node --test)
 tests/e2e/          browser smoke test (Playwright)
 SPEC.md             module contracts between the pieces

@@ -275,10 +275,11 @@ async function load() {
   catch (err) { notify(err.message); }
 }
 async function resume() {
-  state.started = true;
-  audio.start().catch(() => {});
+  audio.start().catch(() => {}); // still inside the click gesture
   const w = await loadAutosave().catch(() => null);
   if (w) swapWorld(w); else clearAutosave();
+  // Only now let timeline/chronicle/challenges observe, so they never see the throwaway world.
+  state.started = true;
   tour.maybeAutoStart();
 }
 let lastAutosaveTick = -1;

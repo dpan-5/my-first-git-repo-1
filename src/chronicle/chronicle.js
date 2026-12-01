@@ -287,6 +287,14 @@ export function createChronicle() {
 
   // ---- founding
   function writeFounding(world) {
+    if (world.tick > 600) {
+      // Joining a world mid-history (loaded save / resume): no "young sea" opening.
+      const alive = aliveSpecies(world).sort((a, b) => b.count - a.count);
+      const lead = alive.slice(0, 4);
+      const text = `I return to these waters at Tide ${tideOf(world.tick)}. ${Num(alive.length)} ${alive.length === 1 ? 'lineage holds' : 'lineages hold'} the dark${lead.length ? `, chief among them ${listSpecies(lead, 4)}` : ''}; ${world.creatures.length} creatures in all. The notes resume here.`;
+      add(world, 'founding', text, { hue: 185, title: 'The journal resumes' });
+      return;
+    }
     const founders = [...world.species.values()].filter((s) => s.parentId === null && s.bornTick <= world.tick);
     const graz = founders.filter((s) => s.diet <= 0.5), pred = founders.filter((s) => s.diet > 0.5);
     const parts = [];
