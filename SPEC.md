@@ -92,6 +92,8 @@ drainEvents(world);          // returns and clears the events array
 ### Sample (history)
 ```js
 { tick, population, food, grazers, predators, species: { [speciesId]: count } }
+// plus (newer saves): traits / traitsP / traitsG = mean genome traits {speed,size,sense,diet,glow,fertility}
+// for everyone / predators (diet>0.5) / grazers (null if empty), gen = mean generation, genMax
 ```
 
 ## Renderer (`src/render/renderer.js`)
