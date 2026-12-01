@@ -380,7 +380,7 @@ kbd {
 .panel-inspector.is-empty { display: none; }
 .panel-species { flex: 0 1 auto; min-height: 120px; }
 .panel-species.collapsed { min-height: 0; }
-.panel-inspector { flex: none; }
+.panel-inspector { flex: 0 1 auto; min-height: 0; }
 
 /* scrollbars */
 .panel-body, .species-list { scrollbar-width: thin; scrollbar-color: rgba(130, 222, 255, 0.2) transparent; }

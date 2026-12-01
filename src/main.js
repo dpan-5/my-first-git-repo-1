@@ -6,6 +6,9 @@ import { createUI } from './ui/ui.js';
 import { createTreeView } from './lineage/tree.js';
 import { createControls } from './controls/controls.js';
 import { createFieldGuide } from './fieldguide/fieldguide.js';
+import { createDirector } from './cinema/director.js';
+import { createChronicle } from './chronicle/chronicle.js';
+import { createChroniclePanel } from './chronicle/panel.js';
 import { saveToFile, loadFromFile, autosave, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
 
 const params = new URLSearchParams(location.search);
@@ -74,10 +77,19 @@ const controls = createControls(ctlHost, {
 const guide = createFieldGuide(document.body, {
   onSelectSpecies(id) { selectSpecies(id); },
 });
+const director = createDirector({ renderer, overlayParent: document.body, canvas });
+director.onStop(() => { state.following = null; });
+
+const chronicle = createChronicle();
+const chronHost = document.createElement('div');
+chronHost.id = 'chronicle-host';
+document.body.appendChild(chronHost);
+const chronPanel = createChroniclePanel(chronHost, chronicle, { onSelectSpecies(id) { selectSpecies(id); } });
 const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
 
 const panels = {
-  tree, controls,
+  tree, controls, chronicle: chronPanel,
+  cinema: { toggle: () => { if (state.started) director.toggle(); } },
   guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
 };
 
@@ -144,6 +156,8 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
+  if (k === 'c') { if (state.started) director.toggle(); e.preventDefault(); }
+  if (k === 'j') { chronPanel.toggle(); e.preventDefault(); }
   if (k === 'g') { guide.toggle(selectedSpeciesId()); e.preventDefault(); }
   if (e.key === 'Escape') { if (tree.visible) tree.hide(); else { select(null); setFollow(null); } }
 });
@@ -205,10 +219,12 @@ function frame(now) {
   }
 
   const events = drainEvents(world);
+  chronicle.observe(events, world);
   if (events.length) {
     renderer.handleEvents(events);
     if (state.started) { audio.handleEvents(events, world); ui.handleEvents(events, world); }
   }
+  director.observe(events, world, dt);
   audio.update(world);
 
   let selected = null;
@@ -221,14 +237,15 @@ function frame(now) {
   renderer.render(world, dt);
   ui.update(world, {
     paused: state.paused, speed: state.speed, selectedId: state.selectedId, following: state.following,
-    audioOn: audio.started && audio.enabled, tool: state.tool, fps: state.fps,
+    audioOn: audio.started && audio.enabled, cinema: director.enabled, tool: state.tool, fps: state.fps,
   });
   if (tree.visible) tree.update(world);
   controls.update(world);
   guide.update(world);
+  chronPanel.update(world);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, step, drainEvents };
