@@ -11,7 +11,10 @@ const MAX_PER_SECOND = 6;
 const TYPE_GAP = 0.12; // seconds between two voices of the same type
 const MAX_CONCURRENT = 12;
 const EAT_SAMPLE = 10; // play at most 1 in N eat events (then still rate-limited)
-const TYPE_MIN_GAP = { eat: 0.5, extinction: 0.9, speciation: 0.6, bloom: 0.5, season: 6 };
+const TYPE_MIN_GAP = { eat: 0.5, extinction: 0.9, speciation: 0.6, bloom: 0.5, season: 6, ping: 3 };
+// Selection sonar: the follow-up ping period while a creature stays selected.
+const PING_PERIOD = 3.5;
+const PING_SENSE = 220; // world units: prey/predators within this make the ping a touch louder
 // Priority order when many events arrive in one frame (rare / meaningful first)
 const PRIORITY = ['season', 'speciation', 'extinction', 'bloom', 'kill', 'birth', 'eat'];
 const IMPORTANT = new Set(['season', 'speciation', 'extinction', 'bloom']);
@@ -24,6 +27,40 @@ const SEASON_CUES = {
 };
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+// Per-species voice fingerprint: small, deterministic timbre differences derived from
+// speciesId (+ hue) so lineages sound subtly different. Pitches stay on the scale.
+const FM_RATIOS = [2, 3, 3.5, 4, 5, 2.5];
+const DEFAULT_PRINT = { fm: 3.5, index: 1.4, attack: 0.006, bright: 0, shimmer: 5.5, second: 'triangle', pattern: [0, 2, 4, 6] };
+const PATTERNS = [[0, 2, 4, 6], [0, 2, 3, 5], [0, 1, 3, 5], [0, 3, 5, 7]];
+function hashStr(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+const printCache = new Map();
+export function speciesFingerprint(speciesId, hue) {
+  if (speciesId == null) return DEFAULT_PRINT;
+  const key = String(speciesId);
+  let fp = printCache.get(key);
+  if (fp) return fp;
+  // hue only nudges the seed's low bits, so the print is stable for a species
+  const h = hashStr(key + ':' + Math.round(((hue ?? 0) % 360) / 30));
+  const pick = (shift, n) => (h >>> shift) % n;
+  const frac = (shift) => ((h >>> shift) & 255) / 255;
+  fp = {
+    fm: FM_RATIOS[pick(0, FM_RATIOS.length)],
+    index: 0.8 + frac(4) * 1.0,          // FM depth multiplier (glassier ↔ purer)
+    attack: 0.004 + frac(12) * 0.03,     // soft ↔ plucked
+    bright: 2200 + frac(20) * 4800,      // lowpass cutoff (Hz)
+    shimmer: 4 + frac(8) * 3,            // speciation vibrato rate
+    second: pick(16, 2) ? 'triangle' : 'sine',
+    pattern: PATTERNS[pick(24, PATTERNS.length)],
+  };
+  if (printCache.size > 512) printCache.delete(printCache.keys().next().value);
+  printCache.set(key, fp);
+  return fp;
+}
 
 // Map a hue (0..360) to a pentatonic frequency, spanning `octaves` from base.
 function hueToFreq(hue, base, octaves = 2) {
@@ -61,6 +98,10 @@ export function createAudio() {
   const lastByType = Object.create(null);
   let eatCounter = 0;
   let lastUpdate = -1;
+  let listener = null; // { x, y, zoom, width, height } — camera centre + viewport (CSS px)
+  let selected = null; // { id, hue, diet, speciesId, x, y }
+  let nextPing = Infinity;
+  let lastWorld = null;
 
   // ---------------------------------------------------------------- helpers
   function makeImpulse(seconds, decay) {
@@ -105,16 +146,54 @@ export function createAudio() {
   }
 
   // Route a voice output (pre-pan) to dry + reverb, returns the input node.
+  // `sp` (optional spatial info from spatialFor) is either a number (legacy pan) or
+  // { pan, gain, cutoff, wet }: off-screen voices are quieter, darker and wetter.
+  let curSpatial = null; // set by playEvent for the voice being built
   function voiceOut(pan, wet) {
+    const sp = curSpatial;
     const g = ctx.createGain();
-    const p = makePanner(pan);
+    const p = makePanner(sp ? sp.pan : pan);
     const send = ctx.createGain();
-    send.gain.value = wet;
-    g.connect(p);
+    send.gain.value = wet * (sp ? sp.wet : 1);
+    const nodes = [g, p, send];
+    let head = g;
+    if (sp) {
+      g.gain.value = sp.gain;
+      if (sp.cutoff) {
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = sp.cutoff;
+        lp.Q.value = 0.5;
+        g.connect(lp);
+        head = lp;
+        nodes.push(lp);
+      }
+    }
+    head.connect(p);
     p.connect(dry);
     p.connect(send);
     send.connect(reverbIn);
-    return { input: g, nodes: [g, p, send] };
+    return { input: g, nodes };
+  }
+
+  // Camera-relative placement of a world point. null = no listener (legacy world-x pan).
+  function spatialFor(x, y, world) {
+    if (!listener || x == null || y == null) return null;
+    const ww = (world && world.width) || 3200;
+    const halfW = Math.max(1, listener.width / 2 / listener.zoom);
+    const halfH = Math.max(1, listener.height / 2 / listener.zoom);
+    const sx = (x - listener.x) / halfW; // -1..1 across the screen
+    const sy = (y - listener.y) / halfH;
+    const off = Math.max(0, Math.max(Math.abs(sx), Math.abs(sy)) - 1); // 0 on screen, screens away beyond
+    const zoomedIn = ww / (2 * halfW); // 1 ≈ whole world visible, >1 zoomed in
+    const presence = clamp(0.88 + 0.1 * Math.log2(Math.max(zoomedIn, 0.25)), 0.75, 1.15);
+    return {
+      pan: clamp(sx, -1, 1) * 0.8,
+      gain: clamp(presence / (1 + off * 1.5), 0.12, 1.15),
+      cutoff: off > 0 ? clamp(7000 / (1 + off * 4), 380, 7000) : 0,
+      wet: 1 + Math.min(off, 1.5) * 0.25,
+      off,
+    };
   }
 
   // Track a voice's lifetime for the concurrency cap and disconnect afterwards.
@@ -133,7 +212,8 @@ export function createAudio() {
     }
     sources[0].onended = finish;
     // safety net in case onended never fires
-    setTimeout(finish, (endTime - ctx.currentTime + 0.5) * 1000);
+    const tm = setTimeout(finish, (endTime - ctx.currentTime + 0.5) * 1000);
+    if (tm && typeof tm.unref === 'function') tm.unref(); // (Node tests) don't hold the process open
   }
 
   function env(param, t, peak, attack, release, floor = 0.0001) {
@@ -275,23 +355,33 @@ export function createAudio() {
   }
 
   // ---------------------------------------------------------------- voices
-  function playBirth(f, pan) {
+  function playBirth(f, pan, fp = DEFAULT_PRINT) {
     const t = ctx.currentTime;
     const out = voiceOut(pan, 0.45);
     const car = ctx.createOscillator();
     car.frequency.value = f;
     const mod = ctx.createOscillator();
-    mod.frequency.value = f * 3.5; // inharmonic ratio → glassy
+    mod.frequency.value = f * fp.fm; // per-species FM ratio (3.5 = glassy default)
     const modG = ctx.createGain();
-    modG.gain.setValueAtTime(f * 1.4, t);
+    modG.gain.setValueAtTime(f * fp.index, t);
     modG.gain.exponentialRampToValueAtTime(1, t + 0.35);
     mod.connect(modG);
     modG.connect(car.frequency);
     const amp = ctx.createGain();
-    env(amp.gain, t, 0.07, 0.006, 1.3);
+    env(amp.gain, t, 0.07, fp.attack, 1.3);
     car.connect(amp);
-    amp.connect(out.input);
-    track([car, mod], [car, mod, modG, amp, ...out.nodes], t + 1.4);
+    const nodes = [car, mod, modG, amp, ...out.nodes];
+    if (fp.bright) {
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = fp.bright;
+      amp.connect(lp);
+      lp.connect(out.input);
+      nodes.push(lp);
+    } else {
+      amp.connect(out.input);
+    }
+    track([car, mod], nodes, t + 1.4);
   }
 
   function playKill(f, pan) {
@@ -331,15 +421,15 @@ export function createAudio() {
     return shortNoise;
   }
 
-  function playSpeciation(hue, pan) {
+  function playSpeciation(hue, pan, fp = DEFAULT_PRINT) {
     const t = ctx.currentTime;
     const out = voiceOut(pan, 0.75);
     const base = ROOT * 4; // D4
-    const notes = [0, 2, 4, 6].map((n) => hueStep(hue, base, n));
+    const notes = fp.pattern.map((n) => hueStep(hue, base, n));
     const srcs = [];
     const nodes = [...out.nodes];
     const shimmer = ctx.createOscillator();
-    shimmer.frequency.value = 5.5;
+    shimmer.frequency.value = fp.shimmer;
     const shG = ctx.createGain();
     shG.gain.value = 4; // cents
     shimmer.connect(shG);
@@ -347,7 +437,7 @@ export function createAudio() {
     nodes.push(shimmer, shG);
     notes.forEach((f, i) => {
       const st = t + i * 0.11;
-      for (const [type, det, lvl] of [['sine', -4, 0.035], ['triangle', 5, 0.018]]) {
+      for (const [type, det, lvl] of [['sine', -4, 0.035], [fp.second, 5, 0.018]]) {
         const o = ctx.createOscillator();
         o.type = type;
         o.frequency.value = f;
@@ -478,15 +568,108 @@ export function createAudio() {
   function playEvent(ev, world) {
     const w = (world && world.width) || 3200;
     const pan = clamp(((ev.x ?? w / 2) / w) * 2 - 1, -1, 1) * 0.8;
-    switch (ev.type) {
-      case 'birth': return playBirth(hueToFreq(ev.hue, ROOT * 8, 2), pan); // D5..
-      case 'kill': return playKill(hueToFreq(ev.hue, ROOT, 1), pan); // D2 octave
-      case 'speciation': return playSpeciation(ev.hue, pan);
-      case 'extinction': return playExtinction(ev.hue, pan);
-      case 'bloom': return playBloom(ev.hue, pan);
-      case 'season': return playSeason(ev.name);
-      case 'eat': return playEat(hueToFreq(ev.hue, ROOT * 16, 1), pan);
+    // season is a global cue: never spatialised
+    curSpatial = ev.type === 'season' ? null : spatialFor(ev.x, ev.y, world);
+    try {
+      switch (ev.type) {
+        case 'birth': return playBirth(hueToFreq(ev.hue, ROOT * 8, 2), pan, speciesFingerprint(ev.speciesId, ev.hue)); // D5..
+        case 'kill': return playKill(hueToFreq(ev.hue, ROOT, 1), pan); // D2 octave
+        case 'speciation': return playSpeciation(ev.hue, pan, speciesFingerprint(ev.speciesId, ev.hue));
+        case 'extinction': return playExtinction(ev.hue, pan);
+        case 'bloom': return playBloom(ev.hue, pan);
+        case 'season': return playSeason(ev.name);
+        case 'eat': return playEat(hueToFreq(ev.hue, ROOT * 16, 1), pan);
+      }
+    } finally {
+      curSpatial = null;
     }
+  }
+
+  // Soft sonar ping: a sine with a short downward pitch glide, then two filtered echo taps.
+  // `level` 1 = the selection ping; the periodic follow-up pings are much quieter.
+  function playPing(c, level, world) {
+    const t = ctx.currentTime;
+    const pred = (c.diet ?? 0) > 0.5;
+    const f = hueToFreq(c.hue, ROOT * (pred ? 4 : 8), 2); // predators an octave lower (and darker)
+    const w = (world && world.width) || 3200;
+    curSpatial = spatialFor(c.x, c.y, world);
+    const pan = clamp(((c.x ?? w / 2) / w) * 2 - 1, -1, 1) * 0.6;
+    let out;
+    try { out = voiceOut(pan, pred ? 0.5 : 0.6); } finally { curSpatial = null; }
+    const o = ctx.createOscillator();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f * Math.pow(2, 2 / 12), t); // glide down a whole tone onto the note
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.18);
+    const amp = ctx.createGain();
+    env(amp.gain, t, 0.06 * level, 0.008, pred ? 0.9 : 0.75);
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = pred ? 1100 : 2600;
+    o.connect(amp);
+    amp.connect(tone);
+    tone.connect(out.input);
+    const nodes = [o, amp, tone, ...out.nodes];
+    if (ctx.createDelay) {
+      // echo taps: progressively darker and quieter, like a return from the deep
+      const echoLp = ctx.createBiquadFilter();
+      echoLp.type = 'lowpass';
+      echoLp.frequency.value = pred ? 600 : 1300;
+      tone.connect(echoLp);
+      nodes.push(echoLp);
+      for (const [dt, g] of [[0.32, 0.32], [0.64, 0.14]]) {
+        const d = ctx.createDelay(1);
+        d.delayTime.value = dt;
+        const dg = ctx.createGain();
+        dg.gain.value = g;
+        echoLp.connect(d);
+        d.connect(dg);
+        dg.connect(out.input);
+        nodes.push(d, dg);
+      }
+    }
+    track([o], nodes, t + 1.8);
+  }
+
+  function findCreature(world, id) {
+    const cs = (world && world.creatures) || [];
+    for (let i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i];
+    return null;
+  }
+
+  // 0..1: how much prey/predator activity is close to the selected creature.
+  function proximity(c, world) {
+    const cs = (world && world.creatures) || [];
+    const pred = (c.diet ?? 0) > 0.5;
+    let best = Infinity;
+    for (let i = 0; i < cs.length; i++) {
+      const o = cs[i];
+      if (o === c || o.speciesId === c.speciesId) continue;
+      const oPred = (o.diet ?? 0) > 0.5;
+      if (pred === oPred) continue; // predators care about prey, prey about predators
+      const dx = o.x - c.x, dy = o.y - c.y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < best) best = d2;
+    }
+    return best === Infinity ? 0 : clamp(1 - Math.sqrt(best) / PING_SENSE, 0, 1);
+  }
+
+  function updatePing(world, now) {
+    if (!selected) return;
+    if (nextPing === Infinity) nextPing = now + PING_PERIOD; // selected before start()
+    if (now < nextPing) return;
+    // loosely synced: next ping on the period grid, with a tiny drift so it never feels mechanical
+    nextPing = now + PING_PERIOD + (Math.random() - 0.5) * 0.3;
+    const c = findCreature(world, selected.id);
+    if (!c) { selected = null; nextPing = Infinity; return; } // it died: let the sonar fall silent
+    if (!enabled || ctx.state !== 'running' || !allow('ping', now)) return;
+    lastByType.ping = now;
+    recent.push(now);
+    try { playPing(c, 0.22 + 0.13 * proximity(c, world), world); } catch (_) {}
+  }
+
+  function onScreenScore(ev) {
+    const sp = spatialFor(ev.x, ev.y, null);
+    return sp ? sp.off : 0;
   }
 
   function allow(type, now) {
@@ -550,7 +733,13 @@ export function createAudio() {
         if (ev.type === 'eat') {
           if (++eatCounter % EAT_SAMPLE !== 0) continue;
         }
-        if (!byType[ev.type] || Math.random() < 0.3) byType[ev.type] = ev;
+        const cur = byType[ev.type];
+        if (!cur) byType[ev.type] = ev;
+        else if (listener) {
+          // with a camera, prefer what the player can see (closest to on-screen wins)
+          const a = onScreenScore(ev), b = onScreenScore(cur);
+          if (a < b || (a === b && Math.random() < 0.3)) byType[ev.type] = ev;
+        } else if (Math.random() < 0.3) byType[ev.type] = ev;
       }
       for (const type of PRIORITY) {
         const ev = byType[type];
@@ -561,11 +750,41 @@ export function createAudio() {
       }
     },
 
+    // Select a creature (or null to clear). Plays a soft sonar ping immediately (user-initiated,
+    // so it bypasses the per-second budget but not the concurrency cap), then very quiet
+    // follow-up pings every ~3.5 s from update() while the creature stays selected and alive.
+    select(c, world) {
+      if (!c || c.id == null) { selected = null; nextPing = Infinity; return; }
+      const same = selected && selected.id === c.id;
+      selected = { id: c.id };
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      nextPing = now + PING_PERIOD;
+      if (same || !enabled || ctx.state !== 'running' || active >= MAX_CONCURRENT) return;
+      lastByType.ping = now;
+      try { playPing(c, 1, world || lastWorld); } catch (_) {}
+    },
+
+    // Camera-aware spatialisation. x, y: camera centre (world units); zoom: px per world unit;
+    // width, height: viewport size in CSS px. Pass null to go back to world-x panning.
+    setListener(l) {
+      if (!l) { listener = null; return; }
+      const zoom = Number(l.zoom), width = Number(l.width), height = Number(l.height);
+      const x = Number(l.x), y = Number(l.y);
+      if (!(zoom > 0) || !(width > 0) || !(height > 0) || !Number.isFinite(x) || !Number.isFinite(y)) return;
+      if (!listener) listener = { x, y, zoom, width, height };
+      else { listener.x = x; listener.y = y; listener.zoom = zoom; listener.width = width; listener.height = height; }
+    },
+
+    get stats() { return { active, selectedId: selected ? selected.id : null, listener: !!listener }; },
+
     update(world) {
       if (!ctx || !world) return;
+      lastWorld = world;
       const now = ctx.currentTime;
       if (now - lastUpdate < 0.25) return;
       lastUpdate = now;
+      updatePing(world, now);
 
       const creatures = world.creatures || [];
       const pop = creatures.length;

@@ -8,6 +8,7 @@
   "scripts": {
     "start": "python3 -m http.server 8000",
     "test": "node --test \"tests/*.test.mjs\"",
-    "e2e": "node tests/e2e/smoke.mjs"
+    "e2e": "node tests/e2e/smoke.mjs",
+    "e2e:panels": "node tests/e2e/panels.mjs"
   }
 }
