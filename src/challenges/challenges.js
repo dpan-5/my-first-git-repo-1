@@ -27,13 +27,13 @@ export const DEFS = [
     check: (s) => s.maxGen / 50 },
   { id: 'deep-time', category: 'discovery', title: 'Deep time', desc: 'A bloodline reaches generation 200.',
     check: (s) => s.maxGen / 200 },
-  { id: 'leviathan', category: 'discovery', title: 'Leviathan', desc: 'A creature grows to radius 13 or more.',
+  { id: 'leviathan', category: 'discovery', title: 'Leviathan', desc: 'An evolved creature grows to radius 13 or more.',
     check: (s) => (s.maxRadius - 4) / (13 - 4) },
-  { id: 'dart', category: 'discovery', title: 'Dart', desc: 'A creature evolves a speed trait of 1.5.',
+  { id: 'dart', category: 'discovery', title: 'Dart', desc: 'A descendant evolves a speed trait of 1.5.',
     check: (s) => (s.maxSpeedTrait - 0.8) / (1.5 - 0.8) },
   { id: 'omnivore', category: 'discovery', title: 'Omnivore', desc: 'A species of mixed diet (0.4–0.6) reaches 15 individuals.',
     check: (s) => s.bestOmnivore / 15 },
-  { id: 'lantern', category: 'discovery', title: 'Lantern', desc: 'A creature glows at 95% brilliance or more.', hidden: true,
+  { id: 'lantern', category: 'discovery', title: 'Lantern', desc: 'A creature of generation 5+ glows at 95% brilliance.', hidden: true,
     hint: 'Some lights burn brighter than others…',
     check: (s) => (s.maxGlow - 0.6) / (0.95 - 0.6) },
   { id: 'mass-extinction', category: 'discovery', title: 'Mass extinction', desc: 'Five species vanish within a single tide.', hidden: true,
@@ -143,10 +143,13 @@ export function createChallenges({ storage } = {}) {
       const c = cr[i];
       if (c.kills > s.maxKills) s.maxKills = c.kills;
       if (c.generation > s.maxGen) s.maxGen = c.generation;
-      if (c.radius > s.maxRadius) s.maxRadius = c.radius;
-      if (c.glow > s.maxGlow) s.maxGlow = c.glow;
       const sp = c.genome?.traits?.speed;
-      if (sp > s.maxSpeedTrait) s.maxSpeedTrait = sp;
+      // Trait discoveries count evolved creatures only (founders can spawn near the limits).
+      if (c.generation >= 1) {
+        if (c.radius > s.maxRadius) s.maxRadius = c.radius;
+        if (sp > s.maxSpeedTrait) s.maxSpeedTrait = sp;
+      }
+      if (c.generation >= 5 && c.glow > s.maxGlow) s.maxGlow = c.glow;
       if (c.diet > 0.5) preds++;
       let a = agg.get(c.speciesId);
       if (!a) agg.set(c.speciesId, (a = { n: 0, diet: 0, speed: 0 }));
