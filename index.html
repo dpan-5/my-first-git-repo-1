@@ -10,11 +10,15 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@400;500;600&family=Spectral:ital,wght@0,400;1,400;1,600&display=swap">
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 </head>
 <body>
   <!-- The simulation canvas. Everything else (HUD, panels, start overlay) is built by src/ui/ui.js. -->
   <canvas id="view" aria-label="Deep-sea simulation view"></canvas>
   <noscript><p class="noscript">Lumen Deep needs JavaScript (ES modules) to run.</p></noscript>
   <script type="module" src="src/main.js"></script>
+  <script type="module" src="src/pwa.js"></script>
 </body>
 </html>

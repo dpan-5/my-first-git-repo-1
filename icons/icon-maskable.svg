@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" fill="#060B11"/><g transform="translate(256 256) scale(0.78) translate(-256 -246)">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="44%" r="50%">
+      <stop offset="0" stop-color="#7FE8D8" stop-opacity="0.38"/>
+      <stop offset="0.55" stop-color="#3FB8B0" stop-opacity="0.10"/>
+      <stop offset="1" stop-color="#060B11" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bell" cx="50%" cy="30%" r="70%">
+      <stop offset="0" stop-color="#E9FFFB"/>
+      <stop offset="0.45" stop-color="#8FEDE0"/>
+      <stop offset="1" stop-color="#2E9E9A"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+  </defs>
+  
+  <circle cx="256" cy="236" r="200" fill="url(#glow)"/>
+  <!-- sodium sonar ring -->
+  <circle cx="256" cy="236" r="150" fill="none" stroke="#E3A857" stroke-width="10" stroke-opacity="0.9" stroke-dasharray="700 242" stroke-linecap="round" transform="rotate(-62 256 236)"/>
+  <circle cx="370" cy="138" r="13" fill="#E3A857"/>
+  <!-- tentacles -->
+  <g fill="none" stroke="#7FE8D8" stroke-width="9" stroke-linecap="round" opacity="0.85">
+    <path d="M206 262 C198 300 218 322 204 360"/>
+    <path d="M240 266 C234 308 254 330 244 378"/>
+    <path d="M272 266 C280 308 260 330 270 378"/>
+    <path d="M306 262 C314 300 294 322 308 360"/>
+  </g>
+  <!-- bell -->
+  <path d="M176 262 C176 188 214 152 256 152 C298 152 336 188 336 262 C310 252 290 270 256 262 C222 270 202 252 176 262 Z" fill="#7FE8D8" filter="url(#soft)" opacity="0.7"/>
+  <path d="M176 262 C176 188 214 152 256 152 C298 152 336 188 336 262 C310 252 290 270 256 262 C222 270 202 252 176 262 Z" fill="url(#bell)"/>
+  <circle cx="256" cy="212" r="14" fill="#E3A857"/>
+</g></svg>
