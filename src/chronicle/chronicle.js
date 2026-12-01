@@ -225,6 +225,7 @@ export function createChronicle() {
       extBuf: [],                // species awaiting an extinction entry
       extLastAdd: 0,
       extRecent: [],             // species extinct within the mass-extinction window
+      mourned: new Set(),        // species that already had an extinction entry
       names: new Map(), nameCount: new Map(), namedUpTo: 0,
       fleeting: [],              // minor extinct species awaiting a footnote
       cata: 0, cataTick: 0, cataExt: [],
@@ -233,7 +234,7 @@ export function createChronicle() {
       genIdx: 0,
       predRule: null,            // last reported balance: true = predators lead
       balanceStreak: 0,
-      lastCrash: -Infinity, lastRecord: -Infinity, lastBoom: -Infinity, lastMass: -Infinity, lastQuiet: 0,
+      lastCrash: -Infinity, lastRecord: -Infinity, lastFleeting: 0, lastBoom: -Infinity, lastMass: -Infinity, lastQuiet: 0,
       dominant: null, dominantTick: -Infinity,
       firstPredatorSeen: false,
       firstSpeciationSeen: false,
@@ -282,30 +283,36 @@ export function createChronicle() {
 
   // ---- speciation
   function traitNotes(s, parent) {
-    const notes = [];
+    let diet = null;
+    const traits = [], dirs = [];
     if (parent) {
       const dd = s.diet - parent.diet;
-      if (dd > 0.12) notes.push(dd > 0.3 ? 'it is markedly more predatory than its parent' : 'it leans hungrier for flesh');
-      else if (dd < -0.12) notes.push(dd < -0.3 ? 'it has all but abandoned the hunt for gentler grazing' : 'it is more peaceful, turning toward plankton');
+      const h = hash(s.id, 11) % 2;
+      if (dd > 0.3) diet = h ? 'has turned markedly more predatory than its parent' : 'has acquired a taste for flesh its ancestors lacked';
+      else if (dd > 0.12) diet = h ? 'leans hungrier for flesh' : 'is a little more predatory than its parent';
+      else if (dd < -0.3) diet = h ? 'has all but abandoned the hunt for gentler grazing' : 'has given up the chase for a life among the plankton';
+      else if (dd < -0.12) diet = h ? 'is more peaceful, turning toward plankton' : 'is gentler than its parent, a grazer at heart';
       const a = s.founder?.traits, b = parent.founder?.traits;
       if (a && b) {
         const r = (k) => (b[k] ? a[k] / b[k] : 1);
         const cands = [
-          [r('size'), ['larger in body', 'heavier-bodied', 'grown broad and stately'], ['smaller and more delicate', 'slighter of build', 'diminutive beside its parent']],
+          [r('size'), ['larger in body', 'heavier-bodied', 'broad and stately'], ['smaller and more delicate', 'slighter of build', 'diminutive beside its parent']],
           [r('speed'), ['swifter', 'quicker in the water', 'built for the chase'], ['slower, more deliberate', 'a languid swimmer', 'unhurried']],
           [r('sense'), ['keener of sense', 'sharper-eyed', 'alert to the faintest stir'], ['dim-sensed by comparison', 'nearly blind', 'less watchful']],
           [r('glow'), ['brighter in its glow', 'lit like a lantern', 'gaudily luminous'], ['dimmer, almost secretive', 'shy of light', 'faintly lit']],
         ].filter(([v]) => Math.abs(v - 1) > 0.12).sort((x, y) => Math.abs(y[0] - 1) - Math.abs(x[0] - 1));
-        for (const [v, up, down] of cands.slice(0, notes.length ? 1 : 2)) {
+        for (const [v, up, down] of cands.slice(0, diet ? 1 : 2)) {
           const pool = v > 1 ? up : down;
-          notes.push(pool[hash(s.id, notes.length + 7) % pool.length]);
+          traits.push(pool[hash(s.id, traits.length + 7) % pool.length]);
+          dirs.push(v > 1);
         }
       }
     }
-    if (!notes.length) return { traits: 'To my eye it differs only in small particulars.', traitsLower: 'differs only in small particulars.' };
-    const body = notes.length === 2 && !notes[0].startsWith('it ') && hash(s.id, 3) % 2 ? `${notes[0]}, yet ${notes[1]}` : list(notes);
-    const text = body.startsWith('it ') ? body : `It is ${body}`;
-    return { traits: `${cap(text)}.`, traitsLower: `${text.startsWith('It is') ? 'is ' + body : body.replace(/^it /, '')}.` };
+    if (!diet && !traits.length) return { traits: 'To my eye it differs only in small particulars.', traitsLower: 'differs only in small particulars.' };
+    const tr = traits.length === 2 && dirs[0] !== dirs[1] ? `${traits[0]}, yet ${traits[1]}` : list(traits);
+    if (!diet) return { traits: `It is ${tr}.`, traitsLower: `is ${tr}.` };
+    if (!tr) return { traits: `It ${diet}.`, traitsLower: `${diet}.` };
+    return { traits: `It ${diet}, and is ${tr}.`, traitsLower: `${diet}, and is ${tr}.` };
   }
 
   function writeSpeciation(world, s, kind = 'speciation', late = false) {
@@ -353,11 +360,13 @@ export function createChronicle() {
       if (s.peak >= NOTABLE_PEAK || st.described.has(s.id)) notable.push(s);
       else st.fleeting.push(s);
     }
+    if (st.fleeting.length > 40) st.fleeting.splice(0, st.fleeting.length - 40);
     // Mass extinction: many lineages within one tide.
-    const recent = st.extRecent;
-    if (recent.length >= MASS_COUNT && world.tick - st.lastMass > TIDE * 2) {
+    const recent = st.extRecent.filter((s) => s.peak >= 3);
+    if (recent.length >= MASS_COUNT && world.tick - st.lastMass > TIDE * 3) {
       st.lastMass = world.tick;
-      const all = recent.slice().sort((a, b) => b.peak - a.peak);
+      const all = recent.slice().sort((a, b) => (st.mourned.has(a.id) - st.mourned.has(b.id)) || b.peak - a.peak);
+      for (const s of all) st.mourned.add(s.id);
       const shown = new Set(all.map((s) => s.id));
       st.fleeting = st.fleeting.filter((s) => !shown.has(s.id));
       const n = recent.length;
@@ -366,6 +375,7 @@ export function createChronicle() {
       return;
     }
     if (!notable.length) return;
+    for (const s of notable) st.mourned.add(s.id);
     // Special elegies first.
     const rest = [];
     for (const s of notable) {
@@ -405,16 +415,6 @@ export function createChronicle() {
     if (!cur) return false;
     const pop = cur.population;
     const tick = world.tick;
-    if (world.creatures.length > st.popMax) st.popMax = world.creatures.length;
-    NAMES = st.names;
-    for (let id = st.namedUpTo + 1; id <= world.totals.speciesEver; id++) {
-      const s = world.species.get(id);
-      if (!s) continue;
-      const k = (st.nameCount.get(s.name) || 0) + 1;
-      st.nameCount.set(s.name, k);
-      st.names.set(id, k > 1 ? `${s.name} ${ROMAN[k] || k}` : s.name);
-      st.namedUpTo = id;
-    }
 
     // Balance between predators and grazers (needs a few consistent samples).
     const predLead = cur.predators > cur.grazers;
@@ -489,6 +489,16 @@ export function createChronicle() {
     }
     st.lastTick = world.tick;
     const tick = world.tick;
+    if (world.creatures.length > st.popMax) st.popMax = world.creatures.length;
+    NAMES = st.names;
+    for (let id = st.namedUpTo + 1; id <= world.totals.speciesEver; id++) {
+      const s = world.species.get(id);
+      if (!s) continue;
+      const k = (st.nameCount.get(s.name) || 0) + 1;
+      st.nameCount.set(s.name, k);
+      st.names.set(id, k > 1 ? `${s.name} ${ROMAN[k] || k}` : s.name);
+      st.namedUpTo = id;
+    }
 
     if (!st.founded) { st.founded = true; writeFounding(world); }
 
@@ -500,14 +510,10 @@ export function createChronicle() {
             const s = world.species.get(e.speciesId);
             if (!s) break;
             if (e.immigrant) { st.immigrantsPending.push(s); break; }
+            // Firsts are news as soon as they survive their infancy (3 individuals).
             const parent = world.species.get(s.parentId);
-            if (!st.firstPredatorSeen && s.diet > 0.5 && parent && parent.diet <= 0.5) {
-              st.firstPredatorSeen = true; st.firstSpeciationSeen = true;
-              writeSpeciation(world, s, 'firstPredator');
-            } else if (!st.firstSpeciationSeen) {
-              st.firstSpeciationSeen = true;
-              writeSpeciation(world, s);
-            } else st.watch.set(s.id, tick);
+            const firstPred = !st.firstPredatorSeen && s.diet > 0.5 && parent && parent.diet <= 0.5;
+            st.watch.set(s.id, { born: tick, first: firstPred ? 'predator' : !st.firstSpeciationSeen ? 'speciation' : null });
             break;
           }
           case 'extinction': {
@@ -543,10 +549,18 @@ export function createChronicle() {
 
     // 4. watched new species that have taken hold (notable -> bypass rate limit, lightly spaced)
     const established = [];
-    for (const [id, born] of st.watch) {
+    for (const [id, w] of st.watch) {
       const s = world.species.get(id);
-      if (!s || s.extinctTick !== null || tick - born > TIDE * 2) { st.watch.delete(id); continue; }
-      if (s.peak >= NOTABLE_PEAK) established.push(s);
+      if (!s || s.extinctTick !== null || tick - w.born > TIDE * 2) { st.watch.delete(id); continue; }
+      if (w.first === 'predator' && !st.firstPredatorSeen && s.peak >= 3) {
+        st.firstPredatorSeen = st.firstSpeciationSeen = true;
+        st.watch.delete(id);
+        writeSpeciation(world, s, 'firstPredator');
+      } else if (w.first === 'speciation' && !st.firstSpeciationSeen && s.peak >= 3) {
+        st.firstSpeciationSeen = true;
+        st.watch.delete(id);
+        writeSpeciation(world, s);
+      } else if (s.peak >= NOTABLE_PEAK) established.push(s);
     }
     if (established.length && tick - st.lastEntryTick >= 150) {
       for (const s of established) st.watch.delete(s.id);
@@ -568,7 +582,7 @@ export function createChronicle() {
     if (lastSample && lastSample.tick !== st.lastSample && free(world)) {
       st.lastSample = lastSample.tick;
       if (checkMilestones(world)) return;
-      if (st.fleeting.length >= 4 && free(world)) { writeFleeting(world); return; }
+      if (st.fleeting.length >= 5 && tick - st.lastFleeting > TIDE * 2) { st.lastFleeting = tick; writeFleeting(world); return; }
       if (tick - st.lastEntryTick > TIDE * 1.2 && st.blooms > 0) {
         st.blooms = 0;
         add(world, 'bloom', P(T.bloom, world)(context(world)), { hue: 150 });

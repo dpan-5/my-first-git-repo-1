@@ -99,6 +99,9 @@ function lifespan(sp, tick) {
   const end = sp.extinctTick ?? tick;
   return Math.max(0, end - sp.bornTick);
 }
+// Fertility trait is an energy threshold: lower = breeds sooner, so show 1 - norm.
+const fert = (t) => 1 - norm('fertility', t.fertility);
+const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 const tides = (ticks) => {
   const v = ticks / TIDE;
   return v < 10 ? v.toFixed(1) : fmt(v);
@@ -187,6 +190,7 @@ const CSS = `
 .ld-guide-root{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;
   background:rgba(0,4,10,.55);opacity:0;pointer-events:none;transition:opacity .22s ease;
   font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#cfe6ea}
+.ld-guide-root [hidden]{display:none!important}
 .ld-guide-root.ld-guide-open{opacity:1;pointer-events:auto}
 .ld-guide-modal{position:relative;width:min(1240px,calc(100vw - 48px));height:min(820px,calc(100vh - 48px));
   display:grid;grid-template-columns:290px 1fr;grid-template-rows:auto 1fr;
@@ -407,8 +411,8 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
       ? chain.map((a) => `<button class="ld-guide-link${a.extinctTick != null ? ' ld-guide-gone' : ''}" data-id="${a.id}">${a.extinctTick != null ? '† ' : ''}${esc(a.name)}</button>`).join('<span class="ld-guide-arrow">→</span>') + more
       : `<span>${sp.parentId == null ? 'A founding lineage — no known ancestor.' : 'Ancestor unrecorded.'}</span>`;
     const nd = daughters(sp.id);
-    const bar = (label, k, v, txt) => `<span class="ld-guide-bk">${label}</span>
-      <span class="ld-guide-track"><span class="ld-guide-fill" style="width:${(norm(k, v) * 100).toFixed(1)}%;background:linear-gradient(90deg,hsla(${t.hue},80%,45%,.5),hsl(${t.hue},90%,62%))"></span></span>
+    const bar = (label, k, v, txt, frac = norm(k, v)) => `<span class="ld-guide-bk">${label}</span>
+      <span class="ld-guide-track"><span class="ld-guide-fill" style="width:${(frac * 100).toFixed(1)}%;background:linear-gradient(90deg,hsla(${t.hue},80%,45%,.5),hsl(${t.hue},90%,62%))"></span></span>
       <span class="ld-guide-bv">${txt ?? v.toFixed(2)}</span>`;
     infoEl.innerHTML = `
       <div>
@@ -416,7 +420,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
         <h2 class="ld-guide-latin">${esc(sp.name)}</h2>
       </div>
       <div class="ld-guide-status">
-        ${alive ? `<span class="ld-guide-badge ld-guide-live">Living</span><span><b style="color:#e7fbf8">${fmt(sp.count)}</b> individuals · peak ${fmt(sp.peak)}</span>`
+        ${alive ? `<span class="ld-guide-badge ld-guide-live">Living</span><span><b style="color:#e7fbf8">${fmt(sp.count)}</b> ${sp.count === 1 ? 'individual' : 'individuals'} · peak ${fmt(sp.peak)}</span>`
           : `<span class="ld-guide-badge ld-guide-dead">Extinct</span><span>peak ${fmt(sp.peak)} individuals</span>`}
         <span>${alive ? `since tick ${fmt(sp.bornTick)}` : `tick ${fmt(sp.bornTick)} → ${fmt(sp.extinctTick)}`} · ${tides(life)} tides${nd ? ` · ${nd} daughter species` : ''}</span>
       </div>
@@ -426,7 +430,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
         <div class="ld-guide-lbl">Traits</div>
         <div class="ld-guide-bars">
           ${bar('Size', 'size', t.size)}${bar('Speed', 'speed', t.speed)}${bar('Sense', 'sense', t.sense)}
-          ${bar('Glow', 'glow', t.glow)}${bar('Fertility', 'fertility', t.fertility, Math.round((1 - norm('fertility', t.fertility)) * 100) + '%')}
+          ${bar('Glow', 'glow', t.glow)}${bar('Fertility', 'fertility', t.fertility, Math.round(fert(t) * 100) + '%', fert(t))}
           <span class="ld-guide-bk">Diet</span>
           <span class="ld-guide-track ld-guide-diet-wrap"><span class="ld-guide-fill ld-guide-diet" style="width:100%"></span><span class="ld-guide-mark" style="left:${(t.diet * 100).toFixed(1)}%"></span></span>
           <span class="ld-guide-bv">${t.diet.toFixed(2)}</span>
@@ -513,7 +517,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     cv.width = W; cv.height = H;
     const g = cv.getContext('2d');
     g.fillStyle = '#030a10'; g.fillRect(0, 0, W, H);
-    drawPlate(g, sp, 0, 0, 640, H, (performance.now() - t0) / 1000, 0.4);
+    drawPlate(g, sp, 0, 0, 640, H, (performance.now() - t0) / 1000, 0.4, { scaleBar: false });
     // right panel
     const px = 640;
     const pg = g.createLinearGradient(px, 0, W, H);
@@ -539,7 +543,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     g.font = '17px system-ui, sans-serif';
     g.fillStyle = sp.extinctTick == null ? '#9ff5e2' : '#c9b3b3';
     const life = lifespan(sp, world.tick);
-    g.fillText(sp.extinctTick == null ? `Living — ${fmt(sp.count)} individuals · ${tides(life)} tides` : `Extinct — lived ${tides(life)} tides`, x, y);
+    g.fillText(sp.extinctTick == null ? `Living — ${plural(sp.count, 'individual')} · ${tides(life)} tides` : `Extinct — lived ${tides(life)} tides`, x, y);
     y += 26;
     const grd = g.createLinearGradient(x, 0, W - 50, 0);
     grd.addColorStop(0, 'rgba(110,230,215,.45)'); grd.addColorStop(1, 'rgba(110,230,215,0)');
@@ -563,10 +567,11 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
       } else {
         const fg = g.createLinearGradient(bx, 0, bx + bw, 0);
         fg.addColorStop(0, `hsla(${t.hue},80%,45%,.55)`); fg.addColorStop(1, `hsl(${t.hue},90%,62%)`);
-        g.fillStyle = fg; roundRect(g, bx, y - 4, Math.max(8, bw * norm(k, t[k])), 8, 4); g.fill();
+        const f = k === 'fertility' ? fert(t) : norm(k, t[k]);
+        g.fillStyle = fg; roundRect(g, bx, y - 4, Math.max(8, bw * f), 8, 4); g.fill();
       }
       g.fillStyle = '#7fa9a9'; g.font = '14px ui-monospace, Menlo, monospace'; g.textAlign = 'right';
-      g.fillText(t[k].toFixed(2), W - 52, y + 5); g.textAlign = 'left';
+      g.fillText(k === 'fertility' ? Math.round(fert(t) * 100) + '%' : t[k].toFixed(2), W - 52, y + 5); g.textAlign = 'left';
       y += 38;
     }
     y += 18;

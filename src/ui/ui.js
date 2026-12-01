@@ -9,8 +9,11 @@
 //   onToolChange(tool),                 // 'inspect' | 'feed'
 //   onSelectSpecies(id),
 //   onFollow(creatureId | null),
-//   onTogglePanel(name),                // name: 'tree' | 'controls' | 'chronicle' | 'guide' (top-bar buttons;
-//                                       //   main binds T/E/J/G itself). 'tree' falls back to onToggleTree().
+//   onTogglePanel(name),                // name: 'tree' | 'controls' | 'chronicle' | 'guide' | 'cinema' (top-bar
+//                                       //   buttons; main binds T/E/J/G/C itself). 'tree' falls back to onToggleTree().
+//   onSave(), onLoad(),                 // optional: top-bar + "Ocean" popover buttons (main binds Ctrl/Cmd+S / +O)
+//   onResume(),                         // optional: "Resume previous dive" on the start overlay (called INSTEAD of
+//                                       //   onStart); the button only appears after ui.setResumeInfo({...}).
 //   onDeselect(),                       // optional: inspector close button. If absent, the UI dispatches a
 //                                       //   synthetic Escape keydown on window (main binds Esc = deselect).
 //   showStart: true,                    // optional: false skips the start overlay (onStart not called)
@@ -20,6 +23,8 @@
 // ui.handleEvents(events, world);
 // ui.showInspector(creature | null);    // every frame; null after a live creature + same selectedId => "deceased"
 // ui.setWorld(world);
+// ui.setResumeInfo({ tick, seed, savedAt } | null);  // show/hide the resume button on the start overlay
+// body.ld-cinema-on (set by main) fades the whole HUD out.
 // extras: ui.toast(msg, ms), ui.notify(text, {kind, hue}), ui.started, ui.isTyping()
 
 import { el, icon, iconEl, setText, setClass, setAttr, fmtTime, fmtNum, toSeed, randomSeed } from './dom.js';
@@ -88,12 +93,13 @@ export function createUI(opts = {}) {
     ['controls', 'Environment', 'Environment', 'E', 'sliders'],
     ['chronicle', 'Chronicle', 'Chronicle', 'J', 'book'],
     ['guide', 'Field Guide', 'Guide', 'G', 'guide'],
+    ['cinema', 'Cinema mode', 'Cinema', 'C', 'film'],
   ];
   const panelBtns = {};
   const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
   for (const [name, title, short, key, ico] of PANEL_BTNS) {
     const b = el('button', { class: 'icon-btn panel-btn', 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
-      html: icon(ico) + `<span class="btn-label">${short}</span>` });
+      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : short}</span>` });
     b.addEventListener('click', () => {
       if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
       else if (name === 'tree') call('onToggleTree');
@@ -109,23 +115,29 @@ export function createUI(opts = {}) {
   const diceBtn = el('button', { class: 'icon-btn sm', title: 'Random seed', 'aria-label': 'Random seed', html: icon('dice') });
   const doResetBtn = el('button', { class: 'btn btn-primary btn-block' }, 'Reset ocean');
   const resetPop = el('div', { class: 'popover glass', role: 'dialog', 'aria-label': 'Reset world' },
-    el('div', { class: 'pop-title' }, 'New ocean'),
+    el('div', { class: 'pop-title' }, 'Ocean'),
     el('p', { class: 'pop-text' }, 'Same seed, same history. Leave a number or any word.'),
     el('label', { class: 'field' }, el('span', { class: 'field-k' }, 'Seed'),
       el('div', { class: 'field-row' }, seedInput, diceBtn)),
-    doResetBtn);
-  const resetBtn = el('button', { class: 'icon-btn', 'aria-label': 'Reset world', title: 'Reset with seed…', html: icon('reset') });
+    doResetBtn,
+    (opts.onSave || opts.onLoad) ? el('div', { class: 'pop-sep' }) : null,
+    (opts.onSave || opts.onLoad) ? el('div', { class: 'pop-row' },
+      opts.onSave ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onSave'); } }, iconEl('save'), 'Save dive') : null,
+      opts.onLoad ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onLoad'); } }, iconEl('load'), 'Load dive') : null) : null);
+  const saveBtn = opts.onSave ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Save dive (Ctrl+S)', title: 'Save dive  ·  Ctrl/⌘ S', html: icon('save'), onclick: () => call('onSave') }) : null;
+  const loadBtn = opts.onLoad ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Load dive (Ctrl+O)', title: 'Load dive  ·  Ctrl/⌘ O', html: icon('load'), onclick: () => call('onLoad') }) : null;
+  const resetBtn = el('button', { class: 'icon-btn', 'aria-label': 'Reset world', title: 'Reset / save / load…', html: icon('reset') });
   const resetWrap = el('div', { class: 'pop-anchor' }, resetBtn, resetPop);
 
   // help popover
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× → 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
     ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'],
-    ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
+    ['C', 'Cinema mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
     el('div', { class: 'pop-title' }, 'Shortcuts'),
-    el('dl', { class: 'keys' }, keys.flatMap(([k, d]) => [el('dt', {}, ...k.split(' ').map((p) => (p.length > 1 && p !== 'Space' && p !== 'Esc') ? ` ${p} ` : el('kbd', {}, p))), el('dd', {}, d)])),
+    el('dl', { class: 'keys' }, keys.flatMap(([k, d]) => [el('dt', {}, ...k.split(' ').map((p) => p === '–' ? ' – ' : el('kbd', {}, p))), el('dd', {}, d)])),
     el('div', { class: 'pop-sep' }),
     el('p', { class: 'pop-text' }, 'Drag to pan · scroll or pinch to zoom · click a creature to inspect it.'));
   const helpBtn = el('button', { class: 'icon-btn help-btn', 'aria-label': 'Keyboard shortcuts (?)', title: 'Shortcuts  ·  ?' }, '?');
@@ -135,7 +147,7 @@ export function createUI(opts = {}) {
     el('div', { class: 'brand' }, el('span', { class: 'brand-mark', 'aria-hidden': 'true' }), el('span', { class: 'brand-name' }, 'Lumen Deep')),
     el('div', { class: 'stats' }, statTime.node, statPop.node, statSp.node, statFps.node),
     el('div', { class: 'controls' },
-      pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, resetWrap, helpWrap));
+      pauseBtn, speedSeg, el('span', { class: 'divider' }), toolSeg, el('span', { class: 'divider' }), panelGroup, el('span', { class: 'divider' }), audioBtn, saveBtn, loadBtn, resetWrap, helpWrap));
   root.append(topbar);
 
   pauseBtn.addEventListener('click', () => call('onTogglePause'));
@@ -250,7 +262,10 @@ export function createUI(opts = {}) {
 
   // ---------- start overlay ----------
   let overlay = null;
+  let resumeBtn = null;
   if (!started) {
+    resumeBtn = el('button', { class: 'btn btn-ghost btn-resume hidden' }, iconEl('load'), el('span', { class: 'resume-text' }, 'Resume previous dive'));
+    resumeBtn.addEventListener('click', () => start(true));
     const dive = el('button', { class: 'btn btn-primary btn-dive' }, el('span', {}, 'Dive in'), el('span', { class: 'dive-arrow', html: '&darr;' }));
     overlay = el('div', { class: 'start', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lumen-start-title' },
       el('div', { class: 'start-card' },
@@ -258,13 +273,13 @@ export function createUI(opts = {}) {
         el('p', { class: 'eyebrow mono' }, 'an abyssal evolution sandbox'),
         el('h1', { id: 'lumen-start-title' }, 'Lumen Deep'),
         el('p', { class: 'tagline' }, 'Four thousand metres down, glowing creatures graze, hunt and divide. Every birth copies a genome with tiny mistakes — watch new species bloom and fade in the dark.'),
-        dive,
+        el('div', { class: 'start-actions' }, dive, resumeBtn),
         el('p', { class: 'start-hint mono' }, 'sound on · drag to pan · pinch or scroll to zoom')));
     root.append(overlay);
     dive.addEventListener('click', start);
     requestAnimationFrame(() => dive.focus({ preventScroll: true }));
   }
-  function start() {
+  function start(resume = false) {
     if (started) return;
     started = true;
     root.classList.remove('is-prestart');
@@ -272,7 +287,8 @@ export function createUI(opts = {}) {
       overlay.classList.add('leaving');
       setTimeout(() => overlay && overlay.remove(), 900);
     }
-    call('onStart');
+    if (resume === true && typeof opts.onResume === 'function') opts.onResume();
+    else call('onStart');
     requestAnimationFrame(() => { chart.draw(world, true); species.render(world); });
   }
 
@@ -404,6 +420,18 @@ export function createUI(opts = {}) {
     isTyping,
     toast,
     notify(text, { kind = 'info', hue = 190 } = {}) { feed.push({ kind, hue, parts: [String(text)] }); },
+
+    setResumeInfo(info) {
+      if (!resumeBtn) return;
+      setClass(resumeBtn, 'hidden', !info);
+      if (info) {
+        const bits = ['Resume dive'];
+        if (info.seed != null) bits.push(`seed ${info.seed}`);
+        if (info.tick != null) bits.push(`T+${fmtTime(info.tick * TICK_DT)}`);
+        resumeBtn.querySelector('.resume-text').textContent = bits.join(' · ');
+        resumeBtn.title = info.savedAt ? `Saved ${new Date(info.savedAt).toLocaleString()}` : '';
+      }
+    },
 
     setWorld(w) {
       world = w;

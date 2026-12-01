@@ -5,6 +5,7 @@ import { createAudio } from './audio/audio.js';
 import { createUI } from './ui/ui.js';
 import { createTreeView } from './lineage/tree.js';
 import { createControls } from './controls/controls.js';
+import { createFieldGuide } from './fieldguide/fieldguide.js';
 
 const params = new URLSearchParams(location.search);
 const initialSeed = params.has('seed') ? (parseInt(params.get('seed'), 10) || 1) : (Math.random() * 1e9) | 0;
@@ -66,7 +67,15 @@ const controls = createControls(ctlHost, {
   },
 });
 
-const panels = { tree, controls };
+const guide = createFieldGuide(document.body, {
+  onSelectSpecies(id) { selectSpecies(id); },
+});
+const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
+
+const panels = {
+  tree, controls,
+  guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
+};
 
 function reset(seed) {
   state.world = createWorld({ seed: Number.isFinite(seed) ? seed : (Math.random() * 1e9) | 0 });
@@ -126,6 +135,7 @@ window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
+  if (k === 'g') { guide.toggle(selectedSpeciesId()); e.preventDefault(); }
   if (e.key === 'Escape') { if (tree.visible) tree.hide(); else { select(null); setFollow(null); } }
 });
 
@@ -171,9 +181,10 @@ function frame(now) {
   });
   if (tree.visible) tree.update(world);
   controls.update(world);
+  guide.update(world);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, step, drainEvents };
