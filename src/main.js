@@ -11,6 +11,7 @@ import { createChallenges } from './challenges/challenges.js';
 import { createChallengesPanel, createUnlockToaster } from './challenges/panel.js';
 import { createTimeline } from './timeline/timeline.js';
 import { createTimelinePanel } from './timeline/panel.js';
+import { createLab } from './lab/lab.js';
 import { createTour } from './tour/tour.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
@@ -109,10 +110,18 @@ const chronHost = document.createElement('div');
 chronHost.id = 'chronicle-host';
 document.body.appendChild(chronHost);
 const chronPanel = createChroniclePanel(chronHost, chronicle, { onSelectSpecies(id) { selectSpecies(id); } });
+const lab = createLab(document.body, {
+  getWorld: () => state.world,
+  getDropPoint: () => ({ x: renderer.camera.x, y: renderer.camera.y }),
+  onRelease(creatures, species) {
+    if (creatures[0]) { select(creatures[0].id); setFollow(creatures[0].id); }
+    notify(`Released ${creatures.length} × ${species.name} into the deep`);
+  },
+});
 const selectedSpeciesId = () => state.world.creatures.find((c) => c.id === state.selectedId)?.speciesId;
 
 const panels = {
-  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel,
+  tree, controls, chronicle: chronPanel, challenges: chalPanel, timeline: tlPanel, lab,
   cinema: { toggle: () => { if (state.started) director.toggle(); } },
   guide: { toggle: () => guide.toggle(selectedSpeciesId()) },
 };
@@ -200,6 +209,7 @@ window.addEventListener('keydown', (e) => {
   if (k === 't') { tree.toggle(); e.preventDefault(); }
   if (k === 'e') { controls.toggle(); e.preventDefault(); }
   if (k === 'c') { if (state.started) director.toggle(); e.preventDefault(); }
+  if (k === 'l') { lab.toggle(); e.preventDefault(); }
   if (k === 'y') { tlPanel.toggle(); e.preventDefault(); }
   if (k === 'a') { chalPanel.toggle(); e.preventDefault(); }
   if (k === 'j') { chronPanel.toggle(); e.preventDefault(); }
@@ -308,7 +318,7 @@ function frame(now) {
   ui.update(world, {
     paused: state.paused, speed: state.speed, selectedId: state.selectedId, following: state.following,
     audioOn: audio.started && audio.enabled, cinema: director.enabled,
-    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled, challenges: chalPanel.visible, timeline: tlPanel.visible },
+    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled, challenges: chalPanel.visible, timeline: tlPanel.visible, lab: lab.visible },
     tool: state.tool, fps: state.fps,
   });
   if (tree.visible) tree.update(world);
@@ -316,6 +326,7 @@ function frame(now) {
   guide.update(world);
   chronPanel.update(world);
   chalPanel.update(world);
+  lab.update(world);
   tlPanel.update(world);
   if (state.started) toaster.update();
   renderer.noteFrameTime?.(performance.now() - frameStart);   // drives adaptive render quality
@@ -324,4 +335,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, lab, step, drainEvents };

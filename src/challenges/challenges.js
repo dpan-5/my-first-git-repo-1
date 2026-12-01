@@ -239,7 +239,7 @@ export function createChallenges({ storage } = {}) {
 
       if (events && events.length) {
         for (const e of events) {
-          if (e.type === 'speciation' && !e.immigrant) s.splits++;
+          if (e.type === 'speciation' && !e.immigrant && !e.designed) s.splits++;
           else if (e.type === 'extinction') s.extTicks.push(world.tick);
         }
       }

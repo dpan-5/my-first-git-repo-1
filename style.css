@@ -879,7 +879,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .help-btn, .help-btn + .popover, .controls > .pop-anchor:last-child { display: none; } /* keyboard shortcuts are moot on touch */
   .controls > .pop-anchor > .icon-btn { width: 100%; }
   .seg-tool { grid-column: span 2; }
-  .panel-btns { grid-column: span 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .panel-btns { grid-column: span 2; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
 
   .icon-btn { height: 40px; min-width: 0; padding: 0 4px; }
   .seg { padding: 0; gap: 1px; display: flex; }

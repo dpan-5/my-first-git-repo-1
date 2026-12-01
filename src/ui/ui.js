@@ -99,6 +99,7 @@ export function createUI(opts = {}) {
     ['controls', 'Environment', 'Environment', 'E', 'sliders'],
     ['chronicle', 'Chronicle', 'Chronicle', 'J', 'book'],
     ['guide', 'Field Guide', 'Guide', 'G', 'guide'],
+    ['lab', 'Genome Lab — design a creature', 'Lab', 'L', 'flask'],
     ['challenges', 'Challenges', 'Challenges', 'A', 'trophy'],
     ['timeline', 'Timeline — rewind & branch', 'Timeline', 'Y', 'history'],
     ['cinema', 'Cinema mode', 'Cinema', 'C', 'film'],
@@ -107,7 +108,7 @@ export function createUI(opts = {}) {
   const panelGroup = el('div', { class: 'panel-btns', role: 'group', 'aria-label': 'Panels' });
   for (const [name, title, short, key, ico] of PANEL_BTNS) {
     const b = el('button', { class: 'icon-btn panel-btn', 'aria-label': `${title} (${key})`, title: `${title}  ·  ${key}`, 'aria-pressed': 'false',
-      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Log' : name === 'challenges' ? 'Goals' : name === 'timeline' ? 'Time' : name === 'cinema' ? 'Film' : short}</span>` });
+      html: icon(ico) + `<span class="btn-label">${short}</span><span class="btn-short">${name === 'controls' ? 'Env' : name === 'chronicle' ? 'Log' : name === 'challenges' ? 'Goal' : name === 'guide' ? 'Taxa' : name === 'timeline' ? 'Time' : name === 'cinema' ? 'Film' : short}</span>` });
     b.addEventListener('click', () => {
       if (typeof opts.onTogglePanel === 'function') opts.onTogglePanel(name);
       else if (name === 'tree') call('onToggleTree');
@@ -141,7 +142,7 @@ export function createUI(opts = {}) {
   // help popover
   const keys = [
     ['Space', 'Pause / play'], ['1 – 5', 'Speed ½× → 8×'], ['I', 'Inspect tool'], ['F', 'Feed tool'],
-    ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['A', 'Challenges'], ['Y', 'Timeline (rewind)'],
+    ['M', 'Mute / unmute'], ['T', 'Tree of life'], ['E', 'Environment'], ['J', 'Chronicle'], ['G', 'Field guide'], ['L', 'Genome Lab'], ['A', 'Challenges'], ['Y', 'Timeline (rewind)'],
     ['C', 'Cinema mode'], ['Ctrl S', 'Save dive'], ['Ctrl O', 'Load dive'], ['Esc', 'Close panel / deselect'], ['H', 'Hide interface'], ['?', 'This help'],
   ];
   const helpPop = el('div', { class: 'popover glass popover-help', role: 'dialog', 'aria-label': 'Keyboard shortcuts' },
@@ -533,7 +534,9 @@ export function createUI(opts = {}) {
             const parent = sp && sp.parentId != null && wd.species.get(sp.parentId);
             const name = ev.name || (sp && sp.name) || 'A new species';
             const parentName = ev.parentName || (parent && parent.name);
-            const parts = ev.immigrant
+            const parts = ev.designed
+              ? [{ em: name }, ' released from the Genome Lab']
+              : ev.immigrant
               ? [{ em: name }, ' drifted in from the abyss']
               : parentName ? [{ em: name }, ' diverged from ', { em: parentName }] : [{ em: name }, ' emerged'];
             if (sp && sp.diet >= 0.6) parts.push(' — a predator');

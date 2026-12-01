@@ -524,7 +524,7 @@ export function createChronicle() {
           case 'speciation': {
             const s = world.species.get(e.speciesId);
             if (!s) break;
-            if (e.immigrant) { st.immigrantsPending.push(s); break; }
+            if (e.immigrant || e.designed) { st.immigrantsPending.push(s); break; }
             // Firsts are news as soon as they survive their infancy (3 individuals).
             const parent = world.species.get(s.parentId);
             const firstPred = !st.firstPredatorSeen && s.diet > 0.5 && parent && parent.diet <= 0.5;
