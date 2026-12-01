@@ -11,6 +11,7 @@ import { createChallenges } from './challenges/challenges.js';
 import { createChallengesPanel, createUnlockToaster } from './challenges/panel.js';
 import { createTimeline } from './timeline/timeline.js';
 import { createTimelinePanel } from './timeline/panel.js';
+import { createTour } from './tour/tour.js';
 import { createChronicle } from './chronicle/chronicle.js';
 import { createChroniclePanel } from './chronicle/panel.js';
 import { saveToFile, loadFromFile, autosave, autosaveSync, loadAutosave, clearAutosave, autosaveInfo } from './persist/persist.js';
@@ -37,12 +38,14 @@ const ui = createUI({
   world: state.world,
   onStart() {
     state.started = true;
+    tour.maybeAutoStart();
     audio.start().catch(() => {});
   },
   onTogglePause() { state.paused = !state.paused; },
   onSpeed(n) { state.speed = n; },
   onReset(seed) { reset(seed); },
   onResume() { resume(); },
+  onReplayTour() { tour.start(); },
   onDeselect() { select(null); setFollow(null); },
   onSave() { save(); },
   onLoad() { load(); },
@@ -90,6 +93,11 @@ director.onStop(() => { state.following = null; });
 const challenges = createChallenges();
 const chalPanel = createChallengesPanel(document.body, challenges);
 const toaster = createUnlockToaster(document.body, challenges);
+
+const tour = createTour({
+  ui, renderer, getWorld: () => state.world,
+  onSelect(id) { select(id); setFollow(id); },
+});
 
 const timeline = createTimeline({ every: 1800, max: 40 });
 const tlPanel = createTimelinePanel(document.body, timeline, {
@@ -221,6 +229,7 @@ async function resume() {
   audio.start().catch(() => {});
   const w = await loadAutosave().catch(() => null);
   if (w) swapWorld(w); else clearAutosave();
+  tour.maybeAutoStart();
 }
 let lastAutosaveTick = -1;
 function doAutosave() {
@@ -315,4 +324,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug handle for the console / e2e tests.
-window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, step, drainEvents };
+window.lumen = { state, renderer, audio, ui, tree, controls, guide, chronicle, director, challenges, timeline, tour, step, drainEvents };

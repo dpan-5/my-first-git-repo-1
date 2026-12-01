@@ -131,7 +131,8 @@ export function createUI(opts = {}) {
     (opts.onSave || opts.onLoad) ? el('div', { class: 'pop-sep' }) : null,
     (opts.onSave || opts.onLoad) ? el('div', { class: 'pop-row' },
       opts.onSave ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onSave'); } }, iconEl('save'), 'Save dive') : null,
-      opts.onLoad ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onLoad'); } }, iconEl('load'), 'Load dive') : null) : null);
+      opts.onLoad ? el('button', { class: 'btn', onclick: () => { openPop(null, false); call('onLoad'); } }, iconEl('load'), 'Load dive') : null) : null,
+    opts.onReplayTour ? el('button', { class: 'btn btn-block tour-replay', onclick: () => { openPop(null, false); call('onReplayTour'); } }, 'Replay tour') : null);
   const saveBtn = opts.onSave ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Save dive (Ctrl+S)', title: 'Save dive  ·  Ctrl/⌘ S', html: icon('save'), onclick: () => call('onSave') }) : null;
   const loadBtn = opts.onLoad ? el('button', { class: 'icon-btn io-btn', 'aria-label': 'Load dive (Ctrl+O)', title: 'Load dive  ·  Ctrl/⌘ O', html: icon('load'), onclick: () => call('onLoad') }) : null;
   const resetBtn = el('button', { class: 'icon-btn', 'aria-label': 'Reset world', title: 'Reset / save / load…', html: icon('reset') });
@@ -147,7 +148,8 @@ export function createUI(opts = {}) {
     el('div', { class: 'pop-title' }, 'Shortcuts'),
     el('dl', { class: 'keys' }, keys.flatMap(([k, d]) => [el('dt', {}, ...k.split(' ').map((p) => p === '–' ? ' – ' : el('kbd', {}, p))), el('dd', {}, d)])),
     el('div', { class: 'pop-sep' }),
-    el('p', { class: 'pop-text' }, 'Drag to pan · scroll or pinch to zoom · click a creature to inspect it.'));
+    el('p', { class: 'pop-text' }, 'Drag to pan · scroll or pinch to zoom · click a creature to inspect it.'),
+    opts.onReplayTour ? el('button', { class: 'btn btn-block', onclick: () => { openPop(null, false); call('onReplayTour'); } }, 'Replay tour') : null);
   const helpBtn = el('button', { class: 'icon-btn help-btn', 'aria-label': 'Keyboard shortcuts (?)', title: 'Shortcuts  ·  ?' }, '?');
   const helpWrap = el('div', { class: 'pop-anchor' }, helpBtn, helpPop);
 

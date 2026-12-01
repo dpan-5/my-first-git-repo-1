@@ -33,8 +33,13 @@ function makeGlow(hue, sat, light, coreWhite, extent = 1) {
   else grd.addColorStop(0, `hsla(${hue},${sat}%,${light + 10}%,0.9)`);
   grd.addColorStop(0.12 * e, `hsla(${hue},${sat}%,${light}%,0.7)`);
   grd.addColorStop(0.35 * e, `hsla(${hue},${sat}%,${light - 10}%,0.22)`);
-  // tight variants skip the faint 0.06 shoulder and fade linearly to zero (no visible rim)
   if (extent >= 1) grd.addColorStop(0.65, `hsla(${hue},${sat}%,${light - 20}%,0.06)`);
+  else {
+    // tight variants: compress the faint shoulder and ease it out to zero (no visible rim)
+    const a = 0.35 * e;
+    grd.addColorStop(a + (1 - a) * 0.45, `hsla(${hue},${sat}%,${light - 20}%,0.06)`);
+    grd.addColorStop(a + (1 - a) * 0.78, `hsla(${hue},${sat}%,${light - 23}%,0.015)`);
+  }
   grd.addColorStop(1, `hsla(${hue},${sat}%,${light - 25}%,0)`);
   g.fillStyle = grd;
   g.fillRect(0, 0, SPRITE, SPRITE);
@@ -1410,7 +1415,7 @@ export function createRenderer(canvas) {
     // LOD thresholds (on-screen radius in CSS px). Crowded screens and lower quality levels draw
     // more creatures as halo+dot, and fewer with fine details.
     const crowd = nVis > 400 ? 0.8 : nVis > 250 ? 0.4 : 0;
-    const tinyPx = 2.2 + crowd + (quality === 2 ? 0 : quality === 1 ? 0.8 : 2);
+    const tinyPx = 2.2 + crowd + (quality === 2 ? 0 : quality === 1 ? 1.5 : 2.5);
     const finePx = 6 + crowd * 2 + (quality === 2 ? 0 : quality === 1 ? 3 : 8);
     // Halo extent: at reduced quality halos use tighter sprites (same core, faint rim shortened and
     // faded to zero at the edge) drawn smaller: -40% / -58% fill. Full quality is unchanged.
