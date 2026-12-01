@@ -556,7 +556,7 @@ export function createPhotoMode({ renderer, canvas, getWorld, getState = () => (
       flash.classList.remove('go');
       void flash.offsetWidth;
       flash.classList.add('go');
-      notify(`Saved photo ${name} · ${ow}×${oh}`);
+      notify(`Photo saved: ${name} (${ow}×${oh})`);
       return { name, width: ow, height: oh, size: blob.size, blob };
     } catch (err) {
       console.error(err);

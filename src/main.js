@@ -115,7 +115,7 @@ const tour = createTour({
 
 const timeline = createTimeline({ every: 1800, max: 40 });
 const tlPanel = createTimelinePanel(document.body, timeline, {
-  onRestore(w) { swapWorld(w, { rewind: true }); notify('Rewound · fate is fixed until you intervene'); },
+  onRestore(w) { swapWorld(w, { rewind: true }); notify('Rewound. The run replays exactly until you change something'); },
 });
 
 const chronicle = createChronicle();
@@ -128,7 +128,7 @@ const lab = createLab(document.body, {
   getDropPoint: () => ({ x: renderer.camera.x, y: renderer.camera.y }),
   onRelease(creatures, species) {
     if (creatures[0]) { select(creatures[0].id); setFollow(creatures[0].id); }
-    notify(`Released ${creatures.length} × ${species.name} into the deep`);
+    notify(`Released ${creatures.length} ${species.name}`);
   },
 });
 const lenses = createLensPicker(document.body, { renderer, getWorld: () => state.world });
@@ -161,7 +161,7 @@ function startScenario(id) {
   const url = new URL(location.href);
   url.searchParams.set('scenario', id);
   history.replaceState(null, '', url);
-  notify(`Scenario · ${sc.title}`);
+  notify(`Scenario: ${sc.title}`);
   tour.maybeAutoStart();
 }
 
@@ -268,10 +268,10 @@ function notify(label) {
   if (ui.toast) ui.toast(label, 3000);
 }
 async function save() {
-  try { const name = await saveToFile(state.world); notify(`Saved ${name || 'dive'}`); } catch (err) { notify(`Save failed: ${err.message}`); }
+  try { const name = await saveToFile(state.world); notify(name ? `Run saved as ${name}` : 'Run saved'); } catch (err) { notify(`Save failed: ${err.message}`); }
 }
 async function load() {
-  try { const w = await loadFromFile(); if (w) { swapWorld(w); notify(`Loaded dive · seed ${w.seed} · tick ${w.tick}`); } }
+  try { const w = await loadFromFile(); if (w) { swapWorld(w); notify(`Run loaded: seed ${w.seed}, tick ${w.tick}`); } }
   catch (err) { notify(err.message); }
 }
 async function resume() {

@@ -222,7 +222,7 @@ export function createChallengesPanel(container, challenges, { onClose } = {}) {
     const pctTag = it.category === 'challenge' ? `<span class="ld-chal-pct">${it.done ? '✓' : it.failed ? 'Failed' : pct + '%'}</span>` : '';
     el.innerHTML = `<div class="ld-chal-badge">${badgeSvg(secret ? 'secret' : it.id)}</div>
       <div class="ld-chal-txt">${pctTag}<div class="ld-chal-name">${secret ? 'Not yet found' : esc(it.title)}</div>
-      <div class="ld-chal-desc">${esc(secret ? (it.hint || 'Undiscovered.') : it.desc)}</div>${meta}</div>`;
+      <div class="ld-chal-desc">${esc(secret ? (it.hint || 'Not found yet.') : it.desc)}</div>${meta}</div>`;
     el.title = secret ? '' : `${it.title}: ${it.desc}`;
   }
 

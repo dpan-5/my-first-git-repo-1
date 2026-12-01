@@ -16,7 +16,7 @@ const d = (i, o) => D0 + i * N_OUT + o;
 
 export const PRESETS = {
   cautious: { label: 'Cautious', blurb: 'Turns tail and bolts from anything nearby.' },
-  bold: { label: 'Bold', blurb: 'Closes in on whatever it meets — prey or rival.' },
+  bold: { label: 'Bold', blurb: 'Closes in on whatever it meets, prey or rival.' },
   wanderer: { label: 'Wanderer', blurb: 'Roams far on a steady stroke; lazy about food.' },
 };
 
@@ -118,7 +118,7 @@ export function estimateBudget(design, metabolism = 1) {
   const unviable = cost > limit;
   const warnings = [];
   if (unviable) warnings.push(pred ? 'A hunter this costly starves between kills.' : 'Burns energy faster than grazing can replace it.');
-  else if (cost > limit * 0.8) warnings.push('Running close to empty — it will struggle in lean seasons.');
+  else if (cost > limit * 0.8) warnings.push('Near the energy limit. It will struggle in lean seasons.');
   if (mid) warnings.push('Omnivores digest neither food well.');
   if (pred && design.preset === 'cautious') warnings.push('A cautious hunter flees from its own prey.');
   if (!pred && design.preset === 'bold') warnings.push('Bold grazers chase company instead of food.');

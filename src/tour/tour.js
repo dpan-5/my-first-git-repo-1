@@ -55,7 +55,7 @@ const STEPS = [
   },
   {
     id: 'history',
-    title: 'Deep time',
+    title: 'History',
     text: 'The tree of life (T) maps every species so far, the field guide (G) draws each one, and the timeline (Y) rewinds and branches the run.',
     short: 'Tree of life, field guide and timeline: every species, drawn, with rewind.',
     target: () => [q('[aria-label="Tree of Life (T)"]'), q('[aria-label="Field Guide (G)"]'), q('[aria-label^="Timeline"]')],

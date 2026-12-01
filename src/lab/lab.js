@@ -268,7 +268,7 @@ export function createLab(container, { getWorld, onRelease, getDropPoint } = {})
         </div>
         <span class="ld-lab-spacer"></span>
         <button class="ld-lab-btn ld-lab-randomize" type="button" data-act="randomize">Randomize</button>
-        <button class="ld-lab-btn ld-lab-release" type="button" data-act="release">Release into the deep</button>
+        <button class="ld-lab-btn ld-lab-release" type="button" data-act="release">Release lineage</button>
       </footer>
     </div>`;
   root.inert = true;
@@ -354,7 +354,7 @@ export function createLab(container, { getWorld, onRelease, getDropPoint } = {})
   }
   function renderSaved() {
     savedSec.hidden = saved.length === 0;
-    savedEl.innerHTML = saved.map((d, i) => `<button type="button" class="ld-lab-thumb" data-saved="${i}" title="${esc(d.name)} · ${PRESETS[d.preset].label}" aria-label="Load design ${esc(d.name)}"><canvas></canvas></button>`).join('');
+    savedEl.innerHTML = saved.map((d, i) => `<button type="button" class="ld-lab-thumb" data-saved="${i}" title="${esc(d.name)}, ${PRESETS[d.preset].label.toLowerCase()}" aria-label="Load design ${esc(d.name)}"><canvas></canvas></button>`).join('');
     savedEl.querySelectorAll('canvas').forEach((cv, i) => drawThumb(cv, saved[i]));
   }
 

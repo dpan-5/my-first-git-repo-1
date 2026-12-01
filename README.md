@@ -1,6 +1,6 @@
 # Lumen Deep
 
-**A bioluminescent evolution sandbox in your browser. Watch glowing creatures graze, hunt, mutate and split into new species in the dark of the deep sea.**
+**A deep-sea evolution sandbox that runs in the browser. Glowing creatures graze, hunt, mutate and split into new species.**
 
 ![screenshot](docs/screenshot.png)
 
@@ -14,23 +14,23 @@ Lumen Deep simulates an ecosystem of small glowing sea creatures. Each creature 
 - Species that lose their last member go **extinct**. Every split and extinction is recorded in a **tree of life**.
 - A **generative audio** layer turns births, kills, blooms and population changes into an ambient soundscape.
 
-You don't control the creatures directly. You can watch them, inspect individuals, drop food into the water, or play god with the environment and see how the ecosystem responds.
+You don't control the creatures directly. You can watch them, inspect individuals, drop food into the water, or change the environment and see how the ecosystem responds.
 
 **Also in the box**
 
-- **The Chronicle** (`J`): an automatically written field journal. A naturalist narrates your world's history as it happens: founding lineages, new species, elegies for the extinct, population crashes, monocultures.
-- **Cinema mode** (`C`): a documentary-style auto-director. Letterboxed, captioned camera shots cut between hunts, newly emerged species, blooms and long lineages. If the subject is eaten mid-shot, the camera cuts to the killer.
-- **Field Guide** (`G`): an illustrated plate for every species, past and present, with a generated common name, ancestry, trait bars and description, plus a records page. **Save card** exports a shareable PNG.
-- **Tree of Life** (`T`): an interactive phylogeny of every species that ever lived.
-- **Environment** (`E`): live sliders for plankton, mutation rate, speciation threshold, metabolism and predator lethality, presets ("Cambrian explosion", "Arms race"…), and god powers: plankton bloom, red tide, predator plague, ice age, and releasing newcomers.
-- **Timeline** (`Y`): rewind the ocean to any earlier tide. Fate is fixed until you intervene, so rewinding and doing nothing replays the same history exactly. Feed or play god and you've branched an alternate history; abandoned branches stay on the scrubber so you can jump back.
-- **Challenges & Discoveries** (`A`): discoveries that unlock as evolution produces them (*Apex*, *Leviathan*, *Deep time*…) and harder challenges (*Pacifist sea*, *Balance of power*, *Hands off*), with achievement toasts.
-- **Genome Lab** (`L`): design your own creature. Set size, speed, senses, diet, glow, fertility, colour and temperament with a live animated preview and an energy-budget warning, name your species, and release it into the deep to see whether it survives.
+- **The Chronicle** (`J`): a field journal written as the run goes: founding lineages, new species, extinctions, population crashes, monocultures.
+- **Cinema mode** (`C`): an automatic camera. Letterboxed, captioned shots cut between hunts, new species, blooms and long lineages. If the subject is eaten mid-shot, the camera switches to the predator.
+- **Field Guide** (`G`): a drawn plate for every species, living or extinct, with a generated common name, ancestry, trait bars and description, plus a records page. **Save card** exports a PNG.
+- **Tree of Life** (`T`): a zoomable phylogeny of every species in the run.
+- **Environment** (`E`): live sliders for plankton, mutation rate, speciation threshold, metabolism and predator lethality, presets ("Cambrian explosion", "Arms race"…), and interventions: plankton bloom, red tide, predator plague, ice age, and releasing new grazers or predators.
+- **Timeline** (`Y`): rewind to an earlier tide. The simulation is deterministic, so rewinding and doing nothing replays the same history exactly. Feeding, changing a slider or using an intervention starts a new branch; old branches stay on the scrubber so you can switch back.
+- **Challenges & Discoveries** (`A`): discoveries recorded when evolution produces them (*Apex*, *Leviathan*, *Deep time* and others), kept across runs, and per-run challenges (*Pacifist sea*, *Balance of power*, *Hands off*), with a notice when one is met.
+- **Genome Lab** (`L`): design your own creature. Set size, speed, senses, diet, glow, fertility, colour and temperament with a live animated preview and an energy-budget warning, name your species, and release it to see whether it survives.
 - **Lenses** (`V`, `Shift+V` to cycle): recolour the ocean by diet, speed, size, senses, generation, age, energy or kinship, or overlay population density and species territories.
 - **Photo mode** (`K`): pause, hide the UI, frame (16:9, 1:1, 9:16), pick a look (Noir, Abyss, Ember), add a caption, and export a 2× PNG.
 - **A living geography**: warm **thermal vents** pour rich food and heat into the water, **basalt reefs** split populations apart (good for speciation), and slow **seasons** of bloom and scarcity rearrange who thrives.
 - **Save / load** (`Ctrl/⌘+S`, `Ctrl/⌘+O`): worlds save to a small gzipped `.lumen` file and resume exactly where they left off, with autosave and "Resume previous dive" on start.
-- **Scenarios**: six curated starting worlds on the start screen (*The Long Peace*, *Red Ocean*, *Cambrian Explosion*, *The Great Thinning*, *Island Reefs*, *Lone Survivors*), each chosen by simulating hundreds of seeds and described only by what was measured. Link one directly with `?scenario=red-ocean`.
+- **Scenarios**: six preset starting worlds on the start screen (*The long peace*, *Red ocean*, *Cambrian explosion*, *The great thinning*, *Island reefs*, *Lone survivors*), each picked by simulating hundreds of seeds and described only by what was measured. Link one directly with `?scenario=red-ocean`.
 - **Seeds**: every world is reproducible. Share `?seed=1234` in the URL.
 
 | | |

@@ -404,10 +404,10 @@ export function createTimelinePanel(container, timeline, { onRestore, onClose } 
 
   // ---------------------------------------------------------------- hover / tooltip
   function showTip(p) {
-    const lead = `Tide ${tideOf(p.tick)} · pop <i>${fmt(p.population)}</i> · ${fmt(p.species)} species`;
+    const lead = `Tide ${tideOf(p.tick)}: pop <i>${fmt(p.population)}</i>, ${fmt(p.species)} species`;
     const what = p.active ? (p.tick === timeline.snapshots.at(-1)?.tick && world && world.tick === p.tick ? 'you are here' : 'click to rewind here')
-      : `branch #${p.branchId} · click to jump to this history`;
-    const html = `${lead}<small>tick ${fmt(p.tick)} · ${what}</small>`;
+      : `branch ${p.branchId}, click to switch to this branch`;
+    const html = `${lead}<small>tick ${fmt(p.tick)}, ${what}</small>`;
     if (tip.innerHTML !== html) tip.innerHTML = html;
     const w = tip.offsetWidth;
     const bw = body.clientWidth;
@@ -450,7 +450,7 @@ export function createTimelinePanel(container, timeline, { onRestore, onClose } 
 
   function pick(p) {
     if (p.active) doRestore(() => timeline.restore(p.tick), p, `Rewound to Tide ${tideOf(p.tick)}`);
-    else doRestore(() => timeline.restoreBranch(p.branchId, p.tick), p, `Jumped to branch #${p.branchId} · Tide ${tideOf(p.tick)}`);
+    else doRestore(() => timeline.restoreBranch(p.branchId, p.tick), p, `Switched to branch ${p.branchId}, tide ${tideOf(p.tick)}`);
   }
 
   canvas.addEventListener('keydown', (e) => {

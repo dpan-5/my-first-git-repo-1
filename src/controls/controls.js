@@ -4,8 +4,8 @@ import { DEFAULT_PARAMS, PARAM_RANGES, cull, introduce, spawnFood } from '../sim
 
 const SLIDERS = [
   { key: 'plankton', label: 'Plankton abundance', hint: 'How fast food drifts into the water.', fmt: (v) => `${v.toFixed(2)}×`, step: 0.05 },
-  { key: 'mutation', label: 'Mutation rate', hint: 'How wildly offspring differ from parents.', fmt: (v) => `${v.toFixed(2)}×`, step: 0.05 },
-  { key: 'speciation', label: 'Speciation threshold', hint: 'Lower = species split more readily.', fmt: (v) => v.toFixed(2), step: 0.01 },
+  { key: 'mutation', label: 'Mutation rate', hint: 'How much offspring differ from their parents.', fmt: (v) => `${v.toFixed(2)}×`, step: 0.05 },
+  { key: 'speciation', label: 'Speciation threshold', hint: 'Lower values split species sooner.', fmt: (v) => v.toFixed(2), step: 0.01 },
   { key: 'metabolism', label: 'Metabolic cost', hint: 'Energy burned just to stay alive and swim.', fmt: (v) => `${v.toFixed(2)}×`, step: 0.05 },
   { key: 'predation', label: 'Predator lethality', hint: 'How often a hunter’s strike lands.', fmt: (v) => `${v.toFixed(2)}×`, step: 0.05 },
 ];
@@ -146,7 +146,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
   root.inert = true;
 
   root.innerHTML = `
-    <header class="ld-ctl-head" title="Collapse / expand">
+    <header class="ld-ctl-head" title="Collapse or expand">
       <span class="ld-ctl-grip"></span>
       <span class="ld-ctl-title">Environment</span>
       <button type="button" class="ld-ctl-iconbtn ld-ctl-collapse" aria-label="Collapse panel" aria-expanded="true">${ICONS.chevron}</button>
@@ -173,8 +173,8 @@ export function createControls(container, { getWorld, onPower } = {}) {
         <label class="ld-ctl-toggle ld-ctl-row">
           <input type="checkbox" data-key="immigration">
           <span class="ld-ctl-switch"></span>
-          <span class="ld-ctl-tlab"><span class="ld-ctl-name">Immigration from the deep</span>
-            <span class="ld-ctl-hint" style="display:block">Newcomers arrive if life dies out.</span></span>
+          <span class="ld-ctl-tlab"><span class="ld-ctl-name">Immigration</span>
+            <span class="ld-ctl-hint" style="display:block">New founders arrive if every creature dies.</span></span>
           <span class="ld-ctl-val"></span>
         </label>
         <label class="ld-ctl-toggle ld-ctl-row">
@@ -186,7 +186,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
         </label>
       </div>
       <button type="button" class="ld-ctl-btn ld-ctl-restore">${ICONS.reset}Restore defaults</button>
-      <div class="ld-ctl-sec">God powers</div>
+      <div class="ld-ctl-sec">Interventions</div>
       <div class="ld-ctl-powers">
         ${POWERS.map((p) => `<button type="button" class="ld-ctl-btn ld-ctl-power" data-power="${p.id}">${ICONS[p.id]}<span><span class="ld-ctl-plab">${p.label}</span><span class="ld-ctl-sub" hidden></span></span></button>`).join('')}
       </div>
@@ -279,7 +279,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
     if (!w) return;
     w.params.seasons = seasonsIn.checked;
     sync(true);
-    flashStatus(seasonsIn.checked ? '<b>Seasons</b> resume their slow turning' : '<b>Seasons</b> paused — plankton holds steady');
+    flashStatus(seasonsIn.checked ? '<b>Seasons</b> on. Plankton rises and falls on a slow cycle' : '<b>Seasons</b> off. Plankton supply holds steady');
   });
 
   function applyParams(next, label) {
@@ -364,7 +364,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
   const actions = {
     bloom(w) {
       for (let i = 0; i < 6; i++) spawnFood(w, 80 + Math.random() * (w.width - 160), 80 + Math.random() * (w.height - 160), 40);
-      return { count: 240, msg: '<b>Plankton bloom</b> — six glowing clouds drift in' };
+      return { count: 240, msg: '<b>Plankton bloom</b>: six patches of food added' };
     },
     redtide(w) {
       const n = cull(w, 0.6, null, null, Infinity, 'red tide');
@@ -376,20 +376,20 @@ export function createControls(container, { getWorld, onPower } = {}) {
         if (c._alive === false || !(c.diet > 0.5)) continue;
         if (Math.random() < 0.7) { c._alive = false; c._cause = 'plague'; n++; }
       }
-      return { count: n, msg: n ? `<b>Predator plague</b> struck down ${plural(n, 'hunter')}` : 'No predators left for the plague to find' };
+      return { count: n, msg: n ? `<b>Predator plague</b> killed ${plural(n, 'predator')}` : 'Predator plague: no predators to kill' };
     },
     grazers(w) {
       const n = introduce(w, 6, 0.1).length;
-      return { count: n, msg: `Released ${plural(n, 'grazer')} — each a new species` };
+      return { count: n, msg: `Released ${plural(n, 'grazer')}, each a new species` };
     },
     predators(w) {
       const n = introduce(w, 3, 0.9).length;
-      return { count: n, msg: `Released ${plural(n, 'predator')} into the dark` };
+      return { count: n, msg: `Released ${plural(n, 'predator')}, each a new species` };
     },
     ice(w) {
-      if (ice) { endIce(true); return { count: 0, msg: 'The ice age ends early — waters warm again', name: 'ice-end' }; }
+      if (ice) { endIce(true); return { count: 0, msg: 'Ice age ended early. Food and metabolism back to normal', name: 'ice-end' }; }
       startIce(w);
-      return { count: 0, msg: `<b>Ice age</b> — food scarce, metabolism soaring for ${ICE_SECONDS}s` };
+      return { count: 0, msg: `<b>Ice age</b> for ${ICE_SECONDS}s: less food, higher metabolic cost` };
     },
   };
 
@@ -418,7 +418,7 @@ export function createControls(container, { getWorld, onPower } = {}) {
     if (!ice) return;
     if (world() !== ice.world) { endIce(false); return; }
     const left = Math.max(0, ice.endAt - performance.now());
-    if (left <= 0) { endIce(true); flashStatus('The ice retreats — <b>waters warm</b> again'); onPower?.('ice-end', { count: 0 }); return; }
+    if (left <= 0) { endIce(true); flashStatus('<b>Ice age</b> over. Food and metabolism back to normal'); onPower?.('ice-end', { count: 0 }); return; }
     const sub = powerBtn.ice.querySelector('.ld-ctl-sub');
     sub.hidden = false;
     sub.textContent = `${Math.ceil(left / 1000)}s left`;
