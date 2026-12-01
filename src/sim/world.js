@@ -54,7 +54,7 @@ export function createWorld({ seed = (Math.random() * 2 ** 31) | 0, width = 3200
   };
   for (let i = 0; i < 5; i++) {
     world._currents.push({
-      x: rng.range(0, width), y: rng.range(0, height),
+      x: rng.range(150, width - 150), y: rng.range(150, height - 150),
       a: rng.range(0, TAU), s: rng.range(8, 20), hue: rng.range(150, 200),
     });
   }
@@ -112,6 +112,9 @@ function addPlankton(world, x, y, force = false) {
     if (rng.chance(0.7)) {
       const c = rng.pick(world._currents);
       x = c.x + rng.gauss() * 130; y = c.y + rng.gauss() * 130;
+      if (x < 4 || x > world.width - 4 || y < 4 || y > world.height - 4) {
+        x = rng.range(0, world.width); y = rng.range(0, world.height);
+      }
     } else {
       x = rng.range(0, world.width); y = rng.range(0, world.height);
     }
