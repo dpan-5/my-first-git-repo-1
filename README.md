@@ -116,6 +116,14 @@ Once a creature has enough energy, it splits off a child and hands over part of 
 
 Every creature belongs to a species. When a newborn's genome is far enough from its species' founder by **genetic distance** (a weighted difference across traits and brain weights), it founds a new species that records its parent species. Each species tracks its current and peak population, its birth tick and its extinction tick, and together these make up the tree of life and the population charts.
 
+## Design
+
+The interface is meant to read like a research submersible's instrument console. The chrome stays quiet so the creatures are the only living light:
+
+- **Colour.** The surfaces are solid dark hull colours with hairline rules. There's one warm accent, sodium `#E3A857`, used only for active and primary states. Bioluminescent colour is kept for creatures and data.
+- **Type.** IBM Plex Sans Condensed with tabular figures for the instruments, and Spectral italic for species names, titles and the journal.
+- **Avoided.** Common AI-template tells: gradient headline text, glass on every surface, glows, tracked uppercase micro-labels, identical card grids, pill-everything buttons. Token contract and layout conventions are at the top of `style.css`.
+
 ## Performance
 
 The simulation uses a flat counting-sort spatial grid, allocation-free inner loops and an unrolled brain evaluation, and runs about 3–4k ticks/s for ~240 creatures in Node. Optimizations were checked to leave each seed's history bit-identical. The renderer batches halo/body passes, caches colour styles, uses level-of-detail, and adjusts quality (2/1/0) on its own when frames run long. The main loop gives the simulation a fixed time budget each frame, so 8× speed doesn't stall rendering.
