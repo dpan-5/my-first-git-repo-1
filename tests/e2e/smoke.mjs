@@ -120,7 +120,7 @@ async function sampleCanvas(page) {
 }
 
 async function clickDive(page) {
-  const btn = page.getByRole('button', { name: /dive/i }).first();
+  const btn = page.getByRole('button', { name: /^dive in/i }).first();
   try {
     await btn.waitFor({ state: 'visible', timeout: 5000 });
     await btn.click();

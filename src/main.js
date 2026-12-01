@@ -39,6 +39,7 @@ const ui = createUI({
   onSpeed(n) { state.speed = n; },
   onReset(seed) { reset(seed); },
   onResume() { resume(); },
+  onDeselect() { select(null); setFollow(null); },
   onSave() { save(); },
   onLoad() { load(); },
   onToggleAudio() {
@@ -164,7 +165,7 @@ window.addEventListener('keydown', (e) => {
 
 // ---- persistence
 function notify(label) {
-  ui.handleEvents?.([{ type: 'power', name: 'system', label, x: 0, y: 0, hue: 180 }], state.world);
+  if (ui.toast) ui.toast(label, 3000);
 }
 async function save() {
   try { const name = await saveToFile(state.world); notify(`Saved ${name || 'dive'}`); } catch (err) { notify(`Save failed: ${err.message}`); }
@@ -237,7 +238,9 @@ function frame(now) {
   renderer.render(world, dt);
   ui.update(world, {
     paused: state.paused, speed: state.speed, selectedId: state.selectedId, following: state.following,
-    audioOn: audio.started && audio.enabled, cinema: director.enabled, tool: state.tool, fps: state.fps,
+    audioOn: audio.started && audio.enabled, cinema: director.enabled,
+    panels: { tree: tree.visible, controls: controls.visible, chronicle: chronPanel.visible, guide: guide.visible, cinema: director.enabled },
+    tool: state.tool, fps: state.fps,
   });
   if (tree.visible) tree.update(world);
   controls.update(world);
