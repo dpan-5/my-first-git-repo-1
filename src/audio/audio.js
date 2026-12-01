@@ -11,10 +11,17 @@ const MAX_PER_SECOND = 6;
 const TYPE_GAP = 0.12; // seconds between two voices of the same type
 const MAX_CONCURRENT = 12;
 const EAT_SAMPLE = 10; // play at most 1 in N eat events (then still rate-limited)
-const TYPE_MIN_GAP = { eat: 0.5, extinction: 0.9, speciation: 0.6, bloom: 0.5 };
+const TYPE_MIN_GAP = { eat: 0.5, extinction: 0.9, speciation: 0.6, bloom: 0.5, season: 6 };
 // Priority order when many events arrive in one frame (rare / meaningful first)
-const PRIORITY = ['speciation', 'extinction', 'bloom', 'kill', 'birth', 'eat'];
-const IMPORTANT = new Set(['speciation', 'extinction', 'bloom']);
+const PRIORITY = ['season', 'speciation', 'extinction', 'bloom', 'kill', 'birth', 'eat'];
+const IMPORTANT = new Set(['season', 'speciation', 'extinction', 'bloom']);
+// Season cue: semitone offsets of a soft two/three-note chime (Bloom rises, Scarcity sinks).
+const SEASON_CUES = {
+  Bloom: [0, 7, 12],
+  Waning: [7, 3],
+  Scarcity: [3, 0, -5],
+  Return: [0, 5, 10],
+};
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
@@ -434,6 +441,40 @@ export function createAudio() {
     track([o], [o, g, ...out.nodes], t + 0.1);
   }
 
+  // A slow, bell-ish chime marking a change of season: sine partials with a soft attack,
+  // drenched in reverb, an octave band no other voice uses (D4–D5 sine bells).
+  function playSeason(name) {
+    const t = ctx.currentTime;
+    const steps = SEASON_CUES[name] || SEASON_CUES.Return;
+    const base = ROOT * 4 * (name === 'Scarcity' ? 0.5 : 1);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = name === 'Scarcity' ? 900 : name === 'Bloom' ? 2600 : 1700;
+    const out = voiceOut(0, 0.95);
+    lp.connect(out.input);
+    const srcs = [];
+    const nodes = [lp, ...out.nodes];
+    steps.forEach((semi, i) => {
+      const st = t + i * 0.42;
+      const f = base * Math.pow(2, semi / 12);
+      for (const [mult, lvl] of [[1, 0.05], [2.01, 0.012], [3.0, 0.006]]) {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.value = f * mult;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.setValueAtTime(0.0001, st);
+        g.gain.linearRampToValueAtTime(lvl, st + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, st + 4.2);
+        o.connect(g);
+        g.connect(lp);
+        srcs.push(o);
+        nodes.push(o, g);
+      }
+    });
+    track(srcs, nodes, t + 0.42 * steps.length + 4.3);
+  }
+
   function playEvent(ev, world) {
     const w = (world && world.width) || 3200;
     const pan = clamp(((ev.x ?? w / 2) / w) * 2 - 1, -1, 1) * 0.8;
@@ -443,6 +484,7 @@ export function createAudio() {
       case 'speciation': return playSpeciation(ev.hue, pan);
       case 'extinction': return playExtinction(ev.hue, pan);
       case 'bloom': return playBloom(ev.hue, pan);
+      case 'season': return playSeason(ev.name);
       case 'eat': return playEat(hueToFreq(ev.hue, ROOT * 16, 1), pan);
     }
   }
@@ -536,14 +578,19 @@ export function createAudio() {
       }
 
       const density = clamp(pop / 160, 0, 1);
-      const dark = clamp((predRatio - 0.15) / 0.35, 0, 1); // 0 = bright, 1 = darkest
+      // season mood: +1 at the height of the Bloom, -1 in the depth of Scarcity, 0 when seasons are off
+      const s = world.season;
+      const mood = s && s.enabled !== false && typeof s.plankton === 'number' ? clamp((s.plankton - 1) / 0.55, -1, 1) : 0;
+      const lean = Math.max(0, -mood);
+      const dark = clamp((predRatio - 0.15) / 0.35 + lean * 0.35, 0, 1); // 0 = bright, 1 = darkest
       const T = 2.5; // smoothing time-constant (s)
 
       // brightness: population opens the filter, predators close it a bit
-      const cutoff = 220 + density * 650 * (1 - 0.45 * dark);
+      // (Bloom opens it further and warms it; Scarcity closes it down)
+      const cutoff = (220 + density * 650 * (1 - 0.45 * dark)) * (1 + 0.28 * mood);
       droneFilter.frequency.setTargetAtTime(cutoff, now, T);
       droneFilter.Q.setTargetAtTime(0.7 + density * 2.5, now, T);
-      noiseGain.gain.setTargetAtTime(0.07 + density * 0.1, now, T);
+      noiseGain.gain.setTargetAtTime((0.07 + density * 0.1) * (1 + 0.25 * lean), now, T);
       noiseFilter.frequency.setTargetAtTime(140 + density * 160, now, T);
 
       // third glides from major to minor with predator ratio
@@ -552,10 +599,11 @@ export function createAudio() {
       for (const o of third.oscs) o.frequency.setTargetAtTime(ROOT * ratio, now, 4);
 
       // number of harmonic voices follows species diversity
-      const voices = clamp(2 + Math.round(species * 0.75), 2, droneVoices.length);
+      // (+1..2 harmonics in the Bloom, thinned out in Scarcity)
+      const voices = clamp(2 + Math.round(species * 0.75 + mood * 1.5), 2, droneVoices.length);
       droneVoices.forEach((v, i) => {
         const on = pop > 0 ? i < voices : i < 2;
-        const level = on ? v.gain * (0.6 + 0.4 * density) : 0;
+        const level = on ? v.gain * (0.6 + 0.4 * density) * (1 + 0.15 * mood) : 0;
         v.gainNode.gain.setTargetAtTime(level, now, 3);
       });
       // an empty ocean fades almost to silence, leaving only rumble

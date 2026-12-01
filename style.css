@@ -995,8 +995,10 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .stat-season { justify-content: flex-end; padding: 0 0 2px 6px; }
   .stat-season .stat-label { display: none; }
   .season-dial { width: 18px; height: 18px; }
+  .panel-btn { padding: 0 1px; }
 }
 @media (max-width: 380px) {
+  .panel-btn .btn-short { font-size: 9px; letter-spacing: -.01em; }
   .stat { padding: 0 6px; }
   .seg-btn { font-size: 11px; }
 }

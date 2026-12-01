@@ -18,6 +18,14 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', 
 const ZOOM_MIN = 0.25, ZOOM_MAX = 4;
 const HUNT_RANGE = 120;
 const HUNT_COS = Math.cos(Math.PI / 3);   // "ahead" = within ±60° of heading
+const VENT_DRAW = 180;   // creatures this close to a vent count as "drawn to the heat"
+const REEF_PAD = 30;     // creature within rock.r + 30 = sheltering by the reef
+const SEASON_LINES = {
+  Bloom: 'Light returns to the water — plankton thickens',
+  Waning: 'The plankton thins; the grazers range further',
+  Scarcity: 'Lean months in the deep — only the efficient endure',
+  Return: 'Slowly, the drifting food comes back',
+};
 
 const STYLE = `
 .ld-cine-root{position:fixed;inset:0;pointer-events:none;z-index:950;/* above HUD (10) + side panels (40), below modals (1000) */overflow:hidden;
@@ -132,10 +140,14 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     renderer.follow(null);
     shot = s;
     sinceCut = 0;
-    if (s.subjectId != null) { recentSubjects.push(s.subjectId); if (recentSubjects.length > 8) recentSubjects.shift(); }
+    const key = keyOf(s);
+    if (key != null) { recentSubjects.push(key); if (recentSubjects.length > 8) recentSubjects.shift(); }
     recentKinds.push(s.kind); if (recentKinds.length > 4) recentKinds.shift();
     caption(s.kicker, s.html, s.capDelay ?? 650);
   }
+
+  // Subject identity for variety: creature id, or a place key ('vent:2') for location shots.
+  function keyOf(c) { return c.key ?? c.subjectId ?? null; }
 
   function isKin(a, b) {
     return a.speciesId === b.speciesId || a.parentId === b.id || b.parentId === a.id || (a.parentId != null && a.parentId === b.parentId);
@@ -150,7 +162,16 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     for (let i = interests.length - 1; i >= 0; i--) {
       const it = interests[i];
       const age = clock - it.t;
-      if (age > (it.kind === 'speciation' ? 25 : 18)) { interests.splice(i, 1); continue; }
+      if (age > (it.kind === 'speciation' ? 25 : it.kind === 'season' ? 12 : 18)) { interests.splice(i, 1); continue; }
+      if (it.kind === 'season') {
+        // pulled-back establishing shot of the whole ocean as the quarter turns
+        out.push({
+          kind: 'season', score: 6 - age * 0.2, pos: { x: world.width / 2, y: world.height / 2 }, zoom: fitZoom() / zf() * 0.96,
+          dur: rand(7, 9), interest: it, capDelay: 900,
+          kicker: 'The seasons turn', html: `The ${esc(it.name)} begins${dot}${SEASON_LINES[it.name] || 'the deep turns another quarter'}`,
+        });
+        continue;
+      }
       if (it.kind === 'speciation') {
         const c = findC(it.id);
         if (!c) { interests.splice(i, 1); continue; }
@@ -172,6 +193,46 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
       }
     }
     if (!cs.length) return out;
+
+    // Thermal vents: a wide-ish shot on the busiest vent (with some randomness).
+    const vents = world.vents || [];
+    if (vents.length) {
+      let bestV = -1, bestN = -1, bestS = -1;
+      vents.forEach((v, i) => {
+        let n = 0;
+        for (const c of cs) { const dx = c.x - v.x, dy = c.y - v.y; if (dx * dx + dy * dy < VENT_DRAW * VENT_DRAW) n++; }
+        const sc = n + Math.random() * 2 + (v.output ?? 0.6);
+        if (sc > bestS) { bestS = sc; bestV = i; bestN = n; }
+      });
+      const v = vents[bestV];
+      out.push({
+        kind: 'vent', key: `vent:${bestV}`, score: 1.5 + Math.min(bestN, 10) * 0.08, pos: { x: v.x, y: v.y }, zoom: 1.15, dur: rand(7, 10),
+        kicker: 'Thermal vent',
+        html: `A thermal vent — warm water, rich feeding${bestN >= 2 ? `${dot}${bestN} drawn to the heat` : ''}`,
+      });
+    }
+
+    // The reef: someone lingering against a rock.
+    const rocks = world.rocks || [];
+    if (rocks.length) {
+      const near = [];
+      for (const c of cs) {
+        for (let i = 0; i < rocks.length; i++) {
+          const o = rocks[i], rr = o.r + REEF_PAD + (c.radius || 0);
+          const dx = c.x - o.x, dy = c.y - o.y;
+          if (dx * dx + dy * dy < rr * rr) { near.push({ c, o, i }); break; }
+        }
+      }
+      if (near.length) {
+        const fresh = near.filter((n) => !recentSubjects.includes(n.c.id));
+        const pick = (fresh.length ? fresh : near)[(Math.random() * (fresh.length || near.length)) | 0];
+        out.push({
+          kind: 'reef', subjectId: pick.c.id, score: 1.45 + Math.min(near.length, 8) * 0.05, zoom: 1.6, dur: rand(6, 9),
+          kicker: 'The reef',
+          html: `${intro(pick.c, `${role(pick.c)}, sheltering by the reef`)}${near.length > 2 ? `${dot}${near.length} hug the rocks` : ''}`,
+        });
+      }
+    }
 
     // The hunt: predator closing on smaller, non-kin prey ahead of it.
     let hunt = null, huntScore = 0;
@@ -246,7 +307,8 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     const lastKind = kinds[kinds.length - 1];
     for (const c of list) {
       let s = c.score * rand(0.75, 1.25);
-      if (c.subjectId != null && recentSubjects.includes(c.subjectId)) s *= 0.12;
+      const k = keyOf(c);
+      if (k != null && recentSubjects.includes(k)) s *= 0.12;
       if (shot && c.subjectId != null && c.subjectId === shot.subjectId) s *= 0.05;
       if (fam(c.kind) === lastKind) s *= 0.3;
       else if (kinds.includes(fam(c.kind))) s *= 0.6;
@@ -314,6 +376,13 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
           case 'extinction':
             interests.push({ kind: 'extinction', t: clock, name: ev.name });
             urgent = Math.max(urgent, 2); break;
+          case 'season':
+            if (ev.name) {
+              for (let i = interests.length - 1; i >= 0; i--) if (interests[i].kind === 'season') interests.splice(i, 1);
+              interests.push({ kind: 'season', t: clock, name: ev.name, hue: ev.hue });
+              urgent = Math.max(urgent, 2);
+            }
+            break;
           case 'bloom':
             interests.push({ kind: 'bloom', t: clock, x: ev.x, y: ev.y });
             urgent = Math.max(urgent, 1); break;
@@ -339,7 +408,7 @@ export function createDirector({ renderer, overlayParent = document.body, canvas
     } else if (!shot) {
       nextShot();
     } else {
-      const highInterest = shot.kind === 'speciation' || shot.kind === 'extinction' || shot.kind === 'strike';
+      const highInterest = shot.kind === 'speciation' || shot.kind === 'extinction' || shot.kind === 'strike' || shot.kind === 'season';
       if (shot.t >= shot.dur) nextShot();
       else if (!highInterest && ((urgent >= 2 && sinceCut > 3) || (urgent >= 1 && sinceCut > 5))) nextShot();
     }
