@@ -810,7 +810,7 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .topbar {
     flex-wrap: wrap;
     gap: 6px 8px;
-    padding: 8px 8px 8px 12px;
+    padding: 8px 8px 8px 10px;
     border-radius: 12px;
   }
   .brand-name { font-size: 14px; }
@@ -822,29 +822,26 @@ body.ld-ctl-open .feed { left: calc(var(--gap) * 2 + 300px); max-width: calc(100
   .stat-prefix { display: none; }
   .brand { order: 1; }
 
-  /* controls: a 14-column grid so every tap target is ~40px.
-     row 1: pause | speed ×5 | sound | reset     row 2: inspect/feed | 5 panel buttons */
+  /* controls: a grid so every tap target is >= 40px tall (and ~40px wide) */
   .controls {
     order: 3;
     flex: 1 1 100%;
     display: grid;
-    grid-template-columns: repeat(14, minmax(0, 1fr));
+    grid-template-columns: 40px minmax(0, 1fr) 40px 40px;
     gap: 6px 4px;
     padding-top: 6px;
     border-top: 1px solid var(--hair);
   }
   .controls > * { min-width: 0; }
+  /* row 1: pause | speed ×5 | inspect+feed     row 2: 5 panel buttons | sound | reset */
   .divider, .io-btn { display: none; }
   .help-btn, .help-btn + .popover, .controls > .pop-anchor:last-child { display: none; } /* keyboard shortcuts are moot on touch */
-  .controls > .icon-btn.primary { grid-column: span 2; }
-  .seg-speed { grid-column: span 8; }
-  .controls > .icon-btn:not(.primary), .controls > .pop-anchor { grid-column: span 2; }
   .controls > .pop-anchor > .icon-btn { width: 100%; }
-  .seg-tool { grid-column: span 4; }
-  .panel-btns { grid-column: span 10; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .seg-tool { grid-column: span 2; }
+  .panel-btns { grid-column: span 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 
   .icon-btn { height: 40px; min-width: 0; padding: 0 4px; }
-  .seg { padding: 0; gap: 2px; display: flex; }
+  .seg { padding: 0; gap: 1px; display: flex; }
   .seg-btn { flex: 1 1 0; justify-content: center; height: 40px; padding: 0 2px; font-size: 11.5px; min-width: 0; }
   .panel-btn {
     flex-direction: column; height: 44px; gap: 3px; padding: 0 2px;
