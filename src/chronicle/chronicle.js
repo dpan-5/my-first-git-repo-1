@@ -207,6 +207,7 @@ export function createChronicle() {
     entries: [],
     version: 0,
     observe,
+    rewind,
     reset,
   };
 
@@ -492,6 +493,18 @@ export function createChronicle() {
   function context(world) {
     const top = mostNumerous(world);
     return { pop: world.creatures.length, speciesNow: num(aliveSpecies(world).length), most: top ? sp(top) : 'nothing' };
+  }
+
+  // Rewind: keep the journal up to the restored tick instead of starting over.
+  function rewind(world) {
+    if (!world) return;
+    self.entries = self.entries.filter((e) => e.tick <= world.tick);
+    st.world = world;
+    st.lastTick = world.tick;
+    st.lastEntryTick = self.entries.length ? self.entries[self.entries.length - 1].tick : 0;
+    st.watch.clear(); st.extBuf.length = 0; st.cata = 0; st.cataExt.length = 0; st.immigrantsPending.length = 0;
+    st.seasonPending = null;
+    self.version++;
   }
 
   // ---- main entry point

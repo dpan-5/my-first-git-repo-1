@@ -776,7 +776,7 @@ export function createTreeView(container, { onSelectSpecies, onClose } = {}) {
       return;
     }
     if (e.key === 'Escape') {
-      e.stopPropagation();
+      e.stopImmediatePropagation();
       e.preventDefault();
       hide();
     }

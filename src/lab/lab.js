@@ -548,7 +548,11 @@ export function createLab(container, { getWorld, onRelease, getDropPoint } = {})
     }
     if (e.target === nameIn) { e.stopImmediatePropagation(); return; }
     if ((e.key === 'l' || e.key === 'L')) return; // let the host toggle
-    if (e.key.length === 1 || e.key === ' ') e.stopImmediatePropagation();
+    if (e.key.length === 1 || e.key === ' ') {
+      e.stopImmediatePropagation();
+      // Don't let Space activate whatever button happens to be focused (e.g. Release).
+      if (e.key === ' ' && !e.target.matches?.('input, textarea, select')) e.preventDefault();
+    }
   }, true);
 
   // Layout convention (style.css header): on compact screens yield to other panels.
@@ -571,7 +575,7 @@ export function createLab(container, { getWorld, onRelease, getDropPoint } = {})
     resize();
     lastFrame = performance.now();
     if (!raf) raf = requestAnimationFrame(frame);
-    modal.querySelector('.ld-lab-release').focus({ preventScroll: true });
+    (nameIn || modal).focus?.({ preventScroll: true });
   }
   function hide() {
     if (!visible) return;

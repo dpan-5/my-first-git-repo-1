@@ -688,7 +688,10 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     }
     if (e.target === search) { e.stopImmediatePropagation(); return; }
     if ((e.key === 'g' || e.key === 'G') && !e.ctrlKey && !e.metaKey && !e.altKey) return; // let host toggle
-    if (e.key.length === 1 || e.key === ' ') e.stopImmediatePropagation();
+    if (e.key.length === 1 || e.key === ' ') {
+      e.stopImmediatePropagation();
+      if (e.key === ' ' && !e.target.matches?.('input, textarea, select')) e.preventDefault();
+    }
   }, true);
 
   // Layout convention (see style.css header): on compact screens yield to other panels.
@@ -722,7 +725,7 @@ export function createFieldGuide(container, { onSelectSpecies } = {}) {
     if (!raf) raf = requestAnimationFrame(frame);
     const sel = listEl.querySelector('.ld-guide-sel');
     if (sel) sel.scrollIntoView({ block: 'nearest' });
-    modal.querySelector('.ld-guide-close').focus({ preventScroll: true });
+    (search || modal).focus?.({ preventScroll: true });
   }
   function hide() {
     if (!visible) return;

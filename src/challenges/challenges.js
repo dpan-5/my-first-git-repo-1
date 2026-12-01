@@ -274,6 +274,8 @@ export function createChallenges({ storage } = {}) {
 
     drainUnlocked() { return unlocked.splice(0, unlocked.length); },
 
+    // Rewind: keep progress, just follow the restored world object.
+    adopt(world) { lastWorld = world; },
     resetRun() {
       run = freshRun();
       pendingPower = [];

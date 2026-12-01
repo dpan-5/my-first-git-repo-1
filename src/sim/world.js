@@ -789,7 +789,14 @@ export function introduceGenome(world, genome, x, y, { count = 1, name } = {}) {
   const sp = world.species.get(spId);
   sp.designed = true;
   const clean = typeof name === 'string' ? name.replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 32) : '';
-  if (clean) sp.name = clean;
+  if (clean && clean !== sp.name) {
+    let nm = clean;
+    const taken = new Set();
+    for (const o of world.species.values()) if (o !== sp) taken.add(o.name);
+    const ROMAN = ['II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    for (let i = 0; taken.has(nm); i++) nm = `${clean} ${ROMAN[i] ?? i + 2}`;
+    sp.name = nm;
+  }
   const n = clamp(Math.floor(Number(count)) || 1, 1, 50);
   const cx = clamp(Number.isFinite(x) ? x : world.width / 2, 20, world.width - 20);
   const cy = clamp(Number.isFinite(y) ? y : world.height / 2, 20, world.height - 20);

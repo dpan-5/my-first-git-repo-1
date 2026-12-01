@@ -442,8 +442,11 @@ export function createControls(container, { getWorld, onPower } = {}) {
   function endIce(restore) {
     if (!ice) return;
     clearInterval(ice.timer);
-    if (restore && world() === ice.world) {
-      for (const k in ice.prev) if (ice.world.params[k] === ICE_PARAMS[k]) ice.world.params[k] = ice.prev[k];
+    // On a world swap (rewind/load) the new world may carry the ice params from a
+    // snapshot taken mid-ice: thaw it too, or it stays frozen forever.
+    const target = restore ? (world() === ice.world ? ice.world : null) : world();
+    if (target && target.params) {
+      for (const k in ice.prev) if (target.params[k] === ICE_PARAMS[k]) target.params[k] = ice.prev[k];
     }
     ice = null;
     powerBtn.ice.classList.remove('ld-ctl-active');

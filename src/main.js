@@ -170,6 +170,7 @@ function swapWorld(w, { rewind = false } = {}) {
   acc = 0;
   tree.update(w);
   if (!rewind) { challenges.resetRun(); timeline.reset(); }
+  else { chronicle.rewind(w); challenges.adopt(w); }
   select(null);
   setFollow(null);
   ui.setWorld(state.world);
@@ -257,6 +258,7 @@ window.addEventListener('keydown', (e) => {
     if (tree.visible) tree.hide();
     else if (chronPanel.visible) chronPanel.hide();
     else if (controls.visible) controls.hide();
+    else if (lenses.visible) lenses.hide();
     else { select(null); setFollow(null); }
   }
 });
